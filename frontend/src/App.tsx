@@ -167,6 +167,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    if (!teams.every((t) => t.data_mode === dataMode)) return;
     const validTeams =
       teams.some((t) => t.team_id === myTeamId) &&
       teams.some((t) => t.team_id === oppTeamId);
@@ -187,10 +188,11 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [simPayload, teams, myTeamId, oppTeamId]);
+  }, [simPayload, teams, myTeamId, oppTeamId, dataMode]);
 
   useEffect(() => {
     if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    if (!teams.every((t) => t.data_mode === dataMode)) return;
     const validTeams =
       teams.some((t) => t.team_id === myTeamId) &&
       teams.some((t) => t.team_id === oppTeamId);
