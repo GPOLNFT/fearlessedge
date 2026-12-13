@@ -1,0 +1,76 @@
+### FearlessEdge JetBrains HTTP Client Test Suite
+### Run directly inside JetBrains PyCharm or WebStorm!
+
+### 1. Health & Engine Status
+GET http://127.0.0.1:8000/api/health
+Accept: application/json
+
+### 2. List Parsed Pro Teams from GRID JSONL
+GET http://127.0.0.1:8000/api/teams
+Accept: application/json
+
+### 3. Simulate Game 3 Hard Fearless Draft (Cloud9 vs Team Liquid)
+POST http://127.0.0.1:8000/api/simulate/fearless
+Content-Type: application/json
+
+{
+  "my_team_id": "C9",
+  "opponent_team_id": "TL",
+  "series_format": "Bo5",
+  "fearless_mode": "hard",
+  "current_game_number": 3,
+  "my_side_current_game": "BLUE",
+  "active_draft_step": 6,
+  "prior_games": [
+    {
+      "game_number": 1,
+      "blue_team_id": "C9",
+      "red_team_id": "TL",
+      "blue_picks": [
+        {"champion": "Azir", "role": "MID", "player_name": "Loki", "side": "BLUE"},
+        {"champion": "Lee Sin", "role": "JGL", "player_name": "Blaber", "side": "BLUE"}
+      ],
+      "red_picks": [
+        {"champion": "Ziggs", "role": "MID", "player_name": "APA", "side": "RED"},
+        {"champion": "Sejuani", "role": "JGL", "player_name": "UmTi", "side": "RED"}
+      ]
+    },
+    {
+      "game_number": 2,
+      "blue_team_id": "TL",
+      "red_team_id": "C9",
+      "blue_picks": [
+        {"champion": "Tristana", "role": "MID", "player_name": "APA", "side": "BLUE"},
+        {"champion": "Vi", "role": "JGL", "player_name": "UmTi", "side": "BLUE"}
+      ],
+      "red_picks": [
+        {"champion": "Orianna", "role": "MID", "player_name": "Loki", "side": "RED"},
+        {"champion": "Maokai", "role": "JGL", "player_name": "Blaber", "side": "RED"}
+      ]
+    }
+  ],
+  "current_bans": ["Corki", "Taliyah"],
+  "current_blue_picks": [],
+  "current_red_picks": []
+}
+
+### 4. Generate Automated Coach Scouting Dossier & G1->G5 Pool Collapse Forecast
+POST http://127.0.0.1:8000/api/report/dossier
+Content-Type: application/json
+
+{
+  "my_team_id": "C9",
+  "opponent_team_id": "TL",
+  "series_format": "Bo5",
+  "fearless_mode": "hard",
+  "current_game_number": 3,
+  "my_side_current_game": "BLUE",
+  "prior_games": [],
+  "current_bans": [],
+  "current_blue_picks": [],
+  "current_red_picks": []
+}
+
+### 5. Early-Game Macro Fingerprint (0-15m)
+GET http://127.0.0.1:8000/api/macro/C9
+Accept: application/json
