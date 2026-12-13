@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, FileText, Printer, ShieldAlert, TrendingDown } from "lucide-react";
+import { Download, FileText, Info, Printer, ShieldAlert, TrendingDown } from "lucide-react";
 import { ScoutingDossierResponse } from "../types";
 import { ChampAvatar } from "./ChampAvatar";
 
@@ -11,7 +11,7 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
   if (!dossier) {
     return (
       <div className="panel">
-        <p style={{ color: "var(--text-secondary)" }}>Generating automated scouting dossier...</p>
+        <p style={{ color: "var(--text-secondary)" }}>No dossier available in the active dataset.</p>
       </div>
     );
   }
@@ -33,7 +33,8 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
         <div className="panel-header">
           <div>
             <div style={{ fontSize: 11, color: "var(--c9-cyan)", fontWeight: 800 }}>
-              AUTOMATED COACH SCOUTING DOSSIER · {dossier.series_format} ({dossier.fearless_mode.toUpperCase()})
+              AUTOMATED COACH SCOUTING DOSSIER · {dossier.series_format} ({dossier.fearless_mode.toUpperCase()}) ·{" "}
+              {dossier.provenance.is_synthetic ? "SYNTHETIC DEMO" : "LIVE DATA"}
             </div>
             <h2 className="panel-title" style={{ fontSize: 20, marginTop: 4 }}>
               <FileText size={19} color="var(--c9-cyan)" />
@@ -54,7 +55,7 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
 
         <div className="grid-equal">
           <div className="kpi-box">
-            <div className="kpi-label">Executive Verdict</div>
+            <div className="kpi-label">Executive Verdict ({dossier.provenance.confidence_level} Confidence)</div>
             <p style={{ fontSize: 13, lineHeight: 1.55, margin: "8px 0 0" }}>
               {dossier.executive_verdict}
             </p>
@@ -65,18 +66,25 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
               borderColor:
                 dossier.recommended_side === "BLUE"
                   ? "rgba(59, 130, 246, 0.5)"
-                  : "rgba(239, 68, 68, 0.5)",
+                  : dossier.recommended_side === "RED"
+                    ? "rgba(239, 68, 68, 0.5)"
+                    : "rgba(245, 158, 11, 0.5)",
             }}
           >
-            <div className="kpi-label">Recommended Side Selection</div>
+            <div className="kpi-label">Side Selection Analysis</div>
             <div
               className="kpi-value mono"
               style={{
-                color: dossier.recommended_side === "BLUE" ? "#93c5fd" : "#fca5a5",
-                fontSize: 24,
+                color:
+                  dossier.recommended_side === "BLUE"
+                    ? "#93c5fd"
+                    : dossier.recommended_side === "RED"
+                      ? "#fca5a5"
+                      : "var(--gold)",
+                fontSize: 22,
               }}
             >
-              {dossier.recommended_side} SIDE
+              {dossier.recommended_side ? `${dossier.recommended_side} SIDE` : "INSUFFICIENT DATA"}
             </div>
             <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "6px 0 0" }}>
               {dossier.side_rationale}
@@ -92,43 +100,80 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
             <TrendingDown size={16} color="var(--gold)" />
             Multi-Game Fearless Pool Collapse Matrix (G1 → G{dossier.series_format === "Bo3" ? 3 : 5})
           </h3>
-          <span className="badge-zero">Deterministic Survival Curve</span>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <span className="badge-zero">Observed up to Current Game</span>
+            <span className="proj-pill">PROJ = Simulated Assumptions</span>
+          </div>
         </div>
 
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Role</th>
-              <th>Player</th>
-              <th>Baseline Pool</th>
-              {dossier.opponent_collapse_curves[0]?.points.map((pt) => (
-                <th key={pt.game_number}>Game {pt.game_number}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {dossier.opponent_collapse_curves.map((curve) => (
-              <tr key={curve.role}>
-                <td>
-                  <span className="role-tag">{curve.role}</span>
-                </td>
-                <td>
-                  <strong>{curve.player_name}</strong>
-                </td>
-                <td className="mono">
-                  {curve.baseline_comfort} comfort / {curve.baseline_total} total
-                </td>
-                {curve.points.map((pt) => (
-                  <td key={pt.game_number}>
-                    <div className={`risk-badge ${pt.risk}`} style={{ display: "inline-block" }}>
-                      {pt.remaining_comfort} comfort ({pt.survival_pct}%)
-                    </div>
-                  </td>
+        <div
+          style={{
+            background: "rgba(245, 158, 11, 0.08)",
+            border: "1px solid rgba(245, 158, 11, 0.28)",
+            borderRadius: 10,
+            padding: "10px 12px",
+            marginBottom: 12,
+            fontSize: 12,
+          }}
+        >
+          <div style={{ fontWeight: 700, color: "var(--gold)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+            <Info size={14} /> Forecast Assumptions (Transparent Stress-Test Model)
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            {dossier.assumptions_summary.map((a, idx) => (
+              <li key={idx}>{a}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Player</th>
+                <th>Historical Evidence</th>
+                {dossier.opponent_collapse_curves[0]?.points.map((pt) => (
+                  <th key={pt.game_number}>
+                    Game {pt.game_number}{" "}
+                    {pt.is_projection && <span className="proj-pill">PROJ</span>}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {dossier.opponent_collapse_curves.map((curve) => (
+                <tr key={curve.role}>
+                  <td>
+                    <span className="role-tag">{curve.role}</span>
+                  </td>
+                  <td>
+                    <strong>{curve.player_name}</strong>
+                  </td>
+                  <td className="mono">
+                    {curve.historical_evidence_games}G · {curve.baseline_comfort} comfort /{" "}
+                    {curve.baseline_total} total
+                  </td>
+                  {curve.points.map((pt) => (
+                    <td
+                      key={pt.game_number}
+                      className={pt.is_projection ? "projected-cell" : ""}
+                    >
+                      <div className={`risk-badge ${pt.risk}`} style={{ display: "inline-block" }}>
+                        {pt.remaining_comfort} comfort ({pt.survival_pct}%)
+                      </div>
+                      {pt.is_projection && pt.assumed_picks.length > 0 && (
+                        <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 4 }}>
+                          Assumed: {pt.assumed_picks.join(" · ")}
+                        </div>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Ban Plan + Macro Blueprint */}
@@ -150,19 +195,23 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
                   <ChampAvatar name={b.champion} ddragon={b.ddragon} size={24} />
                   <strong>{b.champion}</strong>
                   <span className="role-tag">{b.target_role}</span>
+                  <span className="conf-pill">{b.confidence}</span>
                 </div>
                 <span className="mono" style={{ fontSize: 12 }}>
-                  Pinch {b.pinch_score}
+                  {b.sample_size}G
                 </span>
               </div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{b.reason}</div>
+              <div style={{ fontSize: 12, color: "var(--text-primary)" }}>{b.reason}</div>
+              <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                {b.evidence_summary} · {b.pool_impact}
+              </div>
             </div>
           ))}
         </div>
 
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">0–15m Early-Game Macro Counter-Blueprint</h3>
+            <h3 className="panel-title">0–15m Early-Game Macro Blueprint</h3>
           </div>
           <ul style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65, fontSize: 13 }}>
             {dossier.macro_counter_bullets.map((bullet, idx) => (

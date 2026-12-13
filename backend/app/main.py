@@ -10,15 +10,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .draft_rules import validate_next_draft_action
 from .fearless_engine import (
+    DraftRuleError,
     FearlessDataStore,
+    MissingDataError,
     compute_macro_fingerprint,
     generate_scouting_dossier,
     simulate_fearless_draft,
 )
 from .grid_client import GridApiError, GridClient
-from .jsonl_parser import decode_jsonl_payload, load_jsonl_file, parse_grid_jsonl_lines
+from .jsonl_parser import (
+    MAX_UPLOAD_BYTES,
+    JsonlParseError,
+    decode_jsonl_payload,
+    load_jsonl_file,
+    parse_grid_jsonl_lines,
+)
 from .models import (
+    DataMode,
+    DraftActionCheckRequest,
+    DraftValidationResult,
     FearlessSimulationRequest,
     FearlessSimulationResponse,
     GridImportRequest,
@@ -31,15 +43,55 @@ from .seed_sample_jsonl import seed_all_sample_jsonl
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
-STORE = FearlessDataStore()
+DEMO_STORE = FearlessDataStore("demo")
+LIVE_STORE = FearlessDataStore("live")
+
+GRID_STATUS: Dict[str, object] = {
+    "verified_connected": False,
+    "last_verified_at": None,
+    "last_error": None,
+}
+
+
+def _load_dotenv_if_present() -> None:
+    if not ENV_FILE.is_file():
+        return
+    for raw in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and v and k not in os.environ:
+            os.environ[k] = v
+
+
+def _get_store(mode: DataMode) -> FearlessDataStore:
+    return LIVE_STORE if mode == "live" else DEMO_STORE
+
+
+def _allowed_origins() -> List[str]:
+    raw = os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8000,http://localhost:8000",
+    )
+    origins = [o.strip() for o in raw.split(",") if o.strip()]
+    return origins or ["http://127.0.0.1:8000"]
 
 
 def bootstrap_store() -> None:
+    _load_dotenv_if_present()
     seed_all_sample_jsonl(DATA_DIR)
     for path in sorted(DATA_DIR.glob("*.jsonl")):
-        series = load_jsonl_file(path)
-        STORE.add_series(series)
+        series = load_jsonl_file(
+            path,
+            is_synthetic=True,
+            data_source=f"Synthetic Demo JSONL ({path.name})",
+        )
+        DEMO_STORE.add_series(series)
 
 
 @asynccontextmanager
@@ -52,18 +104,18 @@ app = FastAPI(
     title="FearlessEdge API",
     description=(
         "Zero-AI-Credit Pro LoL Fearless Draft Pool Depletion Simulator, "
-        "20-Step Draft Advisor, & Early-Game Macro Scouting Engine (Cloud9 x JetBrains Hackathon)"
+        "20-Step Draft Rule Engine, & Early-Game Macro Scouting Engine"
     ),
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 
@@ -72,44 +124,116 @@ def health() -> Dict[str, object]:
     return {
         "status": "ok",
         "engine": "deterministic-statistical-zero-ai-credit",
-        "version": "2.0.0",
-        "series_loaded": len(STORE.series_by_id),
-        "teams_loaded": len(STORE.list_teams()),
-        "grid_api_configured": bool(os.getenv("GRID_API_KEY", "").strip()),
+        "version": "2.1.0",
+        "demo_series_loaded": len(DEMO_STORE.series_by_id),
+        "live_series_loaded": len(LIVE_STORE.series_by_id),
+        "demo_teams_loaded": len(DEMO_STORE.list_teams()),
+        "live_teams_loaded": len(LIVE_STORE.list_teams()),
+        "grid_api_key_configured": bool(os.getenv("GRID_API_KEY", "").strip()),
+        "grid_verified_connected": bool(GRID_STATUS["verified_connected"]),
+        "grid_last_verified_at": GRID_STATUS["last_verified_at"],
     }
 
 
+@app.get("/api/grid/status")
+def grid_status() -> Dict[str, object]:
+    return {
+        "key_configured": bool(os.getenv("GRID_API_KEY", "").strip()),
+        "verified_connected": bool(GRID_STATUS["verified_connected"]),
+        "last_verified_at": GRID_STATUS["last_verified_at"],
+        "last_error": GRID_STATUS["last_error"],
+        "live_series_loaded": len(LIVE_STORE.series_by_id),
+    }
+
+
+@app.post("/api/grid/verify")
+async def verify_grid_connection() -> Dict[str, object]:
+    client = GridClient()
+    try:
+        res = await client.verify_connection()
+        GRID_STATUS["verified_connected"] = True
+        GRID_STATUS["last_verified_at"] = res["verified_at"]
+        GRID_STATUS["last_error"] = None
+        return res
+    except GridApiError as exc:
+        GRID_STATUS["verified_connected"] = False
+        GRID_STATUS["last_error"] = str(exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @app.get("/api/teams", response_model=List[TeamSummary])
-def list_teams() -> List[TeamSummary]:
-    return STORE.list_teams()
+def list_teams(data_mode: DataMode = Query(default="demo")) -> List[TeamSummary]:
+    return _get_store(data_mode).list_teams()
 
 
 @app.get("/api/series", response_model=List[ParsedSeries])
-def list_series() -> List[ParsedSeries]:
-    return STORE.list_series()
+def list_series(data_mode: DataMode = Query(default="demo")) -> List[ParsedSeries]:
+    return _get_store(data_mode).list_series()
 
 
 @app.get("/api/series/{series_id}", response_model=ParsedSeries)
-def get_series(series_id: str) -> ParsedSeries:
-    s = STORE.series_by_id.get(series_id)
+def get_series(series_id: str, data_mode: DataMode = Query(default="demo")) -> ParsedSeries:
+    s = _get_store(data_mode).series_by_id.get(series_id)
     if not s:
-        raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Series '{series_id}' not found in '{data_mode}' dataset.",
+        )
     return s
 
 
 @app.get("/api/series/{series_id}/raw")
 def get_series_raw_preview(
-    series_id: str, limit: int = Query(default=25, ge=1, le=200)
+    series_id: str,
+    data_mode: DataMode = Query(default="demo"),
+    limit: int = Query(default=25, ge=1, le=200),
 ) -> Dict[str, object]:
-    s = STORE.series_by_id.get(series_id)
+    s = _get_store(data_mode).series_by_id.get(series_id)
     if not s:
-        raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
-    if s.source_file:
-        fp = DATA_DIR / s.source_file
+        raise HTTPException(
+            status_code=404,
+            detail=f"Series '{series_id}' not found in '{data_mode}' dataset.",
+        )
+    if data_mode == "demo" and s.source_file:
+        safe_name = Path(s.source_file).name
+        fp = DATA_DIR / safe_name
         if fp.is_file():
             lines = fp.read_text(encoding="utf-8").splitlines()[:limit]
-            return {"series_id": series_id, "source_file": s.source_file, "lines": lines}
-    return {"series_id": series_id, "source_file": s.source_file, "lines": []}
+            return {
+                "series_id": series_id,
+                "data_mode": data_mode,
+                "is_synthetic": True,
+                "source_file": safe_name,
+                "lines": lines,
+            }
+    return {
+        "series_id": series_id,
+        "data_mode": data_mode,
+        "is_synthetic": s.is_synthetic,
+        "source_file": s.source_file,
+        "lines": [],
+    }
+
+
+@app.post("/api/draft/validate-action", response_model=DraftValidationResult)
+def validate_draft_action(req: DraftActionCheckRequest) -> DraftValidationResult:
+    return validate_next_draft_action(
+        champion=req.champion,
+        action_type=req.action_type,
+        acting_side=req.acting_side,
+        role=req.role,
+        series_format=req.series_format,
+        fearless_mode=req.fearless_mode,
+        current_game_number=req.current_game_number,
+        my_team_id=req.my_team_id,
+        opponent_team_id=req.opponent_team_id,
+        my_side_current_game=req.my_side_current_game,
+        prior_games=req.prior_games,
+        current_bans=req.current_bans,
+        current_blue_picks=req.current_blue_picks,
+        current_red_picks=req.current_red_picks,
+        active_draft_step=req.active_draft_step,
+    )
 
 
 @app.post("/api/simulate/fearless", response_model=FearlessSimulationResponse)
@@ -118,7 +242,13 @@ def simulate_fearless(req: FearlessSimulationRequest) -> FearlessSimulationRespo
         raise HTTPException(
             status_code=400, detail="my_team_id and opponent_team_id must differ"
         )
-    return simulate_fearless_draft(STORE, req)
+    store = _get_store(req.data_mode)
+    try:
+        return simulate_fearless_draft(store, req)
+    except MissingDataError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DraftRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/report/dossier", response_model=ScoutingDossierResponse)
@@ -127,90 +257,136 @@ def build_scouting_dossier(req: FearlessSimulationRequest) -> ScoutingDossierRes
         raise HTTPException(
             status_code=400, detail="my_team_id and opponent_team_id must differ"
         )
-    return generate_scouting_dossier(STORE, req)
+    store = _get_store(req.data_mode)
+    try:
+        return generate_scouting_dossier(store, req)
+    except MissingDataError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DraftRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/macro/{team_id}", response_model=MacroFingerprintResponse)
-def get_macro_fingerprint(team_id: str) -> MacroFingerprintResponse:
-    if team_id not in STORE.team_names:
-        raise HTTPException(status_code=404, detail=f"Team '{team_id}' not found")
-    return compute_macro_fingerprint(STORE, team_id)
+def get_macro_fingerprint(
+    team_id: str, data_mode: DataMode = Query(default="demo")
+) -> MacroFingerprintResponse:
+    store = _get_store(data_mode)
+    try:
+        return compute_macro_fingerprint(store, team_id)
+    except MissingDataError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/upload-jsonl", response_model=ParsedSeries)
 async def upload_jsonl(file: UploadFile = File(...)) -> ParsedSeries:
-    raw = await file.read()
+    filename = Path(file.filename or "uploaded.jsonl").name
+    ext = Path(filename).suffix.lower()
+    if ext not in (".jsonl", ".json", ".zip"):
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file type. Only .jsonl, .json, or .zip archives are accepted.",
+        )
+
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Uploaded file exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB maximum limit.",
+        )
+
     try:
         text = decode_jsonl_payload(raw)
         parsed = parse_grid_jsonl_lines(
-            text.splitlines(), source_file=file.filename or "uploaded.jsonl"
+            text.splitlines(),
+            source_file=filename,
+            is_synthetic=False,
+            data_source=f"Uploaded JSONL ({filename})",
         )
+    except JsonlParseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid JSONL format: {exc}") from exc
+        raise HTTPException(status_code=400, detail=f"Invalid JSONL payload: {exc}") from exc
 
     if not parsed.games:
         raise HTTPException(
-            status_code=400, detail="No valid game events found in uploaded JSONL"
+            status_code=400, detail="No valid game events found in uploaded JSONL."
         )
-    STORE.add_series(parsed)
+    LIVE_STORE.add_series(parsed)
     return parsed
 
 
 @app.get("/api/grid/series")
 async def search_grid_series(
     first: int = Query(default=12, ge=1, le=50),
-    api_key: Optional[str] = Query(default=None),
 ) -> Dict[str, object]:
-    client = GridClient(api_key=api_key)
+    client = GridClient()
     try:
         items = await client.list_recent_lol_series(first=first)
+        GRID_STATUS["verified_connected"] = True
+        GRID_STATUS["last_error"] = None
         return {"series": items}
     except GridApiError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        GRID_STATUS["verified_connected"] = False
+        GRID_STATUS["last_error"] = str(exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/grid/series-state/{series_id}")
-async def get_grid_series_state(
-    series_id: str,
-    api_key: Optional[str] = Query(default=None),
-) -> Dict[str, object]:
-    client = GridClient(api_key=api_key)
+async def get_grid_series_state(series_id: str) -> Dict[str, object]:
+    client = GridClient()
     try:
         state = await client.fetch_series_state(series_id)
+        GRID_STATUS["verified_connected"] = True
+        GRID_STATUS["last_error"] = None
         return {"series_state": state}
     except GridApiError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        GRID_STATUS["verified_connected"] = False
+        GRID_STATUS["last_error"] = str(exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.post("/api/grid/import", response_model=ParsedSeries)
 async def import_grid_series(req: GridImportRequest) -> ParsedSeries:
-    client = GridClient(api_key=req.api_key)
+    client = GridClient()
     try:
         parsed = await client.download_and_parse_series(req.series_id)
+        GRID_STATUS["verified_connected"] = True
+        GRID_STATUS["last_error"] = None
     except GridApiError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        GRID_STATUS["verified_connected"] = False
+        GRID_STATUS["last_error"] = str(exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     if not parsed.games:
         raise HTTPException(
-            status_code=422, detail="GRID series returned no parseable games"
+            status_code=422, detail="GRID series returned no parseable games."
         )
-    STORE.add_series(parsed)
+    LIVE_STORE.add_series(parsed)
     return parsed
 
 
 @app.post("/api/report/export")
 def export_scouting_brief(req: FearlessSimulationRequest) -> Dict[str, object]:
-    sim = simulate_fearless_draft(STORE, req)
-    opp_macro = compute_macro_fingerprint(STORE, req.opponent_team_id)
-    my_macro = compute_macro_fingerprint(STORE, req.my_team_id)
-    dossier = generate_scouting_dossier(STORE, req)
+    store = _get_store(req.data_mode)
+    try:
+        sim = simulate_fearless_draft(store, req)
+        opp_macro = compute_macro_fingerprint(store, req.opponent_team_id)
+        my_macro = compute_macro_fingerprint(store, req.my_team_id)
+        dossier = generate_scouting_dossier(store, req)
+    except MissingDataError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DraftRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     return {
+        "provenance": sim.provenance.model_dump(),
         "generated_by": "FearlessEdge Deterministic Engine (0 AI Credits)",
         "matchup": f"{sim.my_team_name} vs {sim.opponent_team_name}",
         "recommended_side": dossier.recommended_side,
         "executive_verdict": dossier.executive_verdict,
+        "assumptions_summary": dossier.assumptions_summary,
         "series_context": {
             "format": sim.series_format,
             "fearless_mode": sim.fearless_mode,
@@ -221,6 +397,8 @@ def export_scouting_brief(req: FearlessSimulationRequest) -> Dict[str, object]:
         "top_ban_targets": [b.model_dump() for b in sim.ban_recommendations],
         "pick_denial_targets": [p.model_dump() for p in sim.pick_denial_recommendations],
         "opponent_macro_summary": {
+            "sample_sufficient": opp_macro.sample_sufficient,
+            "games_analyzed": opp_macro.games_analyzed,
             "first_blood_rate_pct": opp_macro.first_blood_rate_pct,
             "voidgrub_over_dragon_priority_pct": opp_macro.voidgrub_over_dragon_priority_pct,
             "early_aggression_index": opp_macro.early_aggression_index,
@@ -228,6 +406,8 @@ def export_scouting_brief(req: FearlessSimulationRequest) -> Dict[str, object]:
             "red_win_rate_pct": opp_macro.red_win_rate_pct,
         },
         "my_team_macro_summary": {
+            "sample_sufficient": my_macro.sample_sufficient,
+            "games_analyzed": my_macro.games_analyzed,
             "first_blood_rate_pct": my_macro.first_blood_rate_pct,
             "voidgrub_over_dragon_priority_pct": my_macro.voidgrub_over_dragon_priority_pct,
             "early_aggression_index": my_macro.early_aggression_index,

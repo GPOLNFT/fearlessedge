@@ -3,6 +3,22 @@ export type Side = "BLUE" | "RED";
 export type FearlessMode = "hard" | "soft";
 export type SeriesFormat = "Bo3" | "Bo5";
 export type DamageType = "AD" | "AP" | "MIXED" | "UTIL";
+export type DataMode = "demo" | "live";
+export type ConfidenceLevel = "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT";
+export type EvidenceBasis = "observed" | "statistical" | "heuristic" | "insufficient_data";
+
+export interface DataProvenance {
+  data_mode: DataMode;
+  is_synthetic: boolean;
+  data_source: string;
+  matches_count: number;
+  series_count: number;
+  observations_count: number;
+  last_updated: string;
+  basis: EvidenceBasis;
+  confidence_level: ConfidenceLevel;
+  note: string;
+}
 
 export interface TeamSummary {
   team_id: string;
@@ -12,6 +28,8 @@ export interface TeamSummary {
   series_played: number;
   win_rate_pct: number;
   roster: Record<string, string>;
+  data_mode: DataMode;
+  is_synthetic: boolean;
 }
 
 export interface DraftPick {
@@ -46,6 +64,9 @@ export interface ParsedSeries {
   red_team_name: string;
   games: GameDraft[];
   source_file?: string | null;
+  is_synthetic: boolean;
+  data_source: string;
+  imported_at: string;
 }
 
 export interface ChampionPoolEntry {
@@ -79,11 +100,13 @@ export interface PlayerPoolSummary {
   remaining_comfort_champions: number;
   remaining_blind_safe: number;
   pool_survival_pct: number;
-  depletion_risk: "HEALTHY" | "WARNING" | "CRITICAL";
+  depletion_risk: "HEALTHY" | "WARNING" | "CRITICAL" | "INSUFFICIENT_DATA";
+  confidence: ConfidenceLevel;
   champions: ChampionPoolEntry[];
 }
 
 export interface BanRecommendation {
+  action: "BAN" | "PICK";
   champion: string;
   ddragon: string;
   target_role: Role;
@@ -94,6 +117,12 @@ export interface BanRecommendation {
   comfort_share_removed_pct: number;
   pinch_score: number;
   reason: string;
+  evidence_summary: string;
+  pool_impact: string;
+  alternatives: string[];
+  sample_size: number;
+  confidence: ConfidenceLevel;
+  basis: EvidenceBasis;
 }
 
 export interface CompAnalysis {
@@ -121,6 +150,7 @@ export interface DuoSynergy {
   wins: number;
   win_rate_pct: number;
   available_now: boolean;
+  confidence: ConfidenceLevel;
 }
 
 export interface DraftStepAdvice {
@@ -130,6 +160,7 @@ export interface DraftStepAdvice {
   side?: Side | null;
   label: string;
   recommendations: BanRecommendation[];
+  fallback_note?: string | null;
 }
 
 export interface LockedChampionInfo {
@@ -142,6 +173,7 @@ export interface LockedChampionInfo {
 }
 
 export interface FearlessSimulationRequest {
+  data_mode: DataMode;
   my_team_id: string;
   opponent_team_id: string;
   series_format: SeriesFormat;
@@ -156,6 +188,7 @@ export interface FearlessSimulationRequest {
 }
 
 export interface FearlessSimulationResponse {
+  provenance: DataProvenance;
   my_team_id: string;
   my_team_name: string;
   opponent_team_id: string;
@@ -180,10 +213,12 @@ export interface FearlessSimulationResponse {
 
 export interface RoleCollapsePoint {
   game_number: number;
+  is_projection: boolean;
   remaining_comfort: number;
   remaining_total: number;
   survival_pct: number;
-  risk: "HEALTHY" | "WARNING" | "CRITICAL";
+  assumed_picks: string[];
+  risk: "HEALTHY" | "WARNING" | "CRITICAL" | "INSUFFICIENT_DATA";
 }
 
 export interface RoleCollapseCurve {
@@ -191,17 +226,20 @@ export interface RoleCollapseCurve {
   player_name: string;
   baseline_comfort: number;
   baseline_total: number;
+  historical_evidence_games: number;
   points: RoleCollapsePoint[];
 }
 
 export interface ScoutingDossierResponse {
+  provenance: DataProvenance;
   matchup_title: string;
   generated_by: string;
   series_format: SeriesFormat;
   fearless_mode: FearlessMode;
-  recommended_side: Side;
+  recommended_side?: Side | null;
   side_rationale: string;
   executive_verdict: string;
+  assumptions_summary: string[];
   opponent_collapse_curves: RoleCollapseCurve[];
   priority_ban_plan: BanRecommendation[];
   duo_threats: DuoSynergy[];
@@ -222,8 +260,8 @@ export interface LanePressureStat {
   early_kill_participation_pct: number;
   first_blood_share_pct: number;
   first_tower_share_pct: number;
-  avg_gold_diff_15: number;
-  pressure_index: number;
+  avg_gold_diff_15: number | null;
+  pressure_index: number | null;
 }
 
 export interface HeatmapPoint {
@@ -235,24 +273,27 @@ export interface HeatmapPoint {
 }
 
 export interface MacroFingerprintResponse {
+  provenance: DataProvenance;
   team_id: string;
   team_name: string;
   games_analyzed: number;
   series_analyzed: number;
-  win_rate_pct: number;
-  blue_win_rate_pct: number;
-  red_win_rate_pct: number;
-  first_blood_rate_pct: number;
+  sample_sufficient: boolean;
+  win_rate_pct: number | null;
+  blue_win_rate_pct: number | null;
+  red_win_rate_pct: number | null;
+  first_blood_rate_pct: number | null;
   avg_first_blood_sec: number | null;
-  first_dragon_rate_pct: number;
+  first_dragon_rate_pct: number | null;
   avg_first_dragon_sec: number | null;
-  first_voidgrub_rate_pct: number;
+  first_voidgrub_rate_pct: number | null;
   avg_first_voidgrub_sec: number | null;
-  voidgrub_over_dragon_priority_pct: number;
-  first_tower_rate_pct: number;
+  voidgrub_over_dragon_priority_pct: number | null;
+  first_tower_rate_pct: number | null;
   avg_first_tower_sec: number | null;
-  avg_game_duration_sec: number;
-  early_aggression_index: number;
+  avg_game_duration_sec: number | null;
+  early_aggression_index: number | null;
+  calculation_notes: Record<string, string>;
   time_windows: TimeWindowStat[];
   lane_pressure: LanePressureStat[];
   early_heatmap_points: HeatmapPoint[];
@@ -264,4 +305,12 @@ export interface GridSeriesItem {
   format: string;
   tournament: string;
   teams: string[];
+}
+
+export interface GridStatus {
+  key_configured: boolean;
+  verified_connected: boolean;
+  last_verified_at: string | null;
+  last_error: string | null;
+  live_series_loaded: number;
 }

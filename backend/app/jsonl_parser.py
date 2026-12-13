@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -20,6 +20,9 @@ from .models import (
 
 ROLE_ORDER: List[Role] = ["TOP", "JGL", "MID", "BOT", "SUP"]
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB compressed/raw upload cap
+MAX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024  # 25 MB uncompressed JSONL cap (zip-bomb guard)
+
 LANE_DEFAULT_COORDS: Dict[str, Tuple[float, float]] = {
     "TOP": (22.0, 20.0),
     "JGL": (36.0, 44.0),
@@ -27,6 +30,10 @@ LANE_DEFAULT_COORDS: Dict[str, Tuple[float, float]] = {
     "BOT": (78.0, 80.0),
     "RIVER": (58.0, 62.0),
 }
+
+
+class JsonlParseError(ValueError):
+    """Raised when uploaded or downloaded JSONL payloads fail size or schema validation."""
 
 
 def _normalize_role(raw: Optional[str], fallback_idx: int = 0) -> Role:
@@ -74,6 +81,8 @@ def _extract_name(obj: Any, default: str = "") -> str:
         return obj
     if isinstance(obj, dict):
         state = obj.get("state") or {}
+        if not isinstance(state, dict):
+            state = {}
         return str(
             obj.get("name")
             or state.get("name")
@@ -86,18 +95,38 @@ def _extract_name(obj: Any, default: str = "") -> str:
 
 
 def decode_jsonl_payload(raw_bytes: bytes) -> str:
-    """Decode raw .jsonl or .zip containing .jsonl into UTF-8 text."""
+    """Safely decode raw .jsonl or .zip containing .jsonl into UTF-8 text with size guards."""
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise JsonlParseError(
+            f"Payload exceeds maximum allowed upload size ({MAX_UPLOAD_BYTES // (1024 * 1024)} MB)."
+        )
     if raw_bytes[:2] == b"PK":
-        with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-            jsonl_names = [n for n in zf.namelist() if n.lower().endswith(".jsonl")]
-            target = jsonl_names[0] if jsonl_names else zf.namelist()[0]
-            return zf.read(target).decode("utf-8", errors="replace")
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                infos = zf.infolist()
+                if not infos:
+                    raise JsonlParseError("ZIP archive is empty.")
+                jsonl_infos = [i for i in infos if i.filename.lower().endswith(".jsonl")]
+                target = jsonl_infos[0] if jsonl_infos else infos[0]
+                if target.file_size > MAX_UNCOMPRESSED_BYTES:
+                    raise JsonlParseError(
+                        f"Uncompressed archive entry exceeds {MAX_UNCOMPRESSED_BYTES // (1024 * 1024)} MB limit."
+                    )
+                extracted = zf.read(target.filename)
+                if len(extracted) > MAX_UNCOMPRESSED_BYTES:
+                    raise JsonlParseError("Extracted JSONL exceeds safety limit.")
+                return extracted.decode("utf-8", errors="replace")
+        except zipfile.BadZipFile as exc:
+            raise JsonlParseError("Corrupted ZIP archive.") from exc
     return raw_bytes.decode("utf-8", errors="replace")
 
 
 def parse_grid_jsonl_lines(
     lines: Iterable[str],
     source_file: Optional[str] = None,
+    *,
+    is_synthetic: bool = False,
+    data_source: str = "Uploaded GRID JSONL",
 ) -> ParsedSeries:
     """
     Parse official GRID Series Events JSONL records into a structured ParsedSeries.
@@ -147,40 +176,51 @@ def parse_grid_jsonl_lines(
         return "BLUE"
 
     def resolve_timestamp_sec(ev: Dict[str, Any], envelope_ts: Optional[float], gnum: int) -> float:
-        if "timestampSec" in ev and ev["timestampSec"] is not None:
-            return float(ev["timestampSec"])
-        if "gameTimeSec" in ev and ev["gameTimeSec"] is not None:
-            return float(ev["gameTimeSec"])
+        for key in ("timestampSec", "gameTimeSec"):
+            if key in ev and ev[key] is not None:
+                try:
+                    return max(0.0, float(ev[key]))
+                except (TypeError, ValueError):
+                    pass
         ev_ts = _parse_iso_ts(ev.get("occurredAt")) or envelope_ts
         start = game_start_ts.get(gnum)
         if ev_ts is not None and start is not None:
             return max(0.0, round(ev_ts - start, 1))
         return 0.0
 
-    for raw_line in lines:
+    for line_no, raw_line in enumerate(lines, start=1):
         line = raw_line.strip()
         if not line:
             continue
-        record = json.loads(line)
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise JsonlParseError(f"Malformed JSON on line {line_no}: {exc.msg}") from exc
+        if not isinstance(record, dict):
+            raise JsonlParseError(f"Line {line_no} must be a JSON object.")
+
         envelope_ts = _parse_iso_ts(record.get("occurredAt"))
         if record.get("seriesId"):
             series_id = str(record["seriesId"])
 
         sub_events = record.get("events")
         if isinstance(sub_events, list):
-            events_to_process = sub_events
+            events_to_process = [e for e in sub_events if isinstance(e, dict)]
         else:
             events_to_process = [record]
 
         for ev in events_to_process:
             ev_type = str(ev.get("type") or ev.get("action") or "").lower()
-            actor = ev.get("actor") or {}
-            target = ev.get("target") or {}
-            actor_state = actor.get("state") or {}
-            target_state = target.get("state") or {}
+            actor = ev.get("actor") if isinstance(ev.get("actor"), dict) else {}
+            target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
+            actor_state = actor.get("state") if isinstance(actor.get("state"), dict) else {}
+            target_state = target.get("state") if isinstance(target.get("state"), dict) else {}
 
             if ev.get("gameNumber") is not None:
-                current_game_num = int(ev["gameNumber"])
+                try:
+                    current_game_num = max(1, min(5, int(ev["gameNumber"])))
+                except (TypeError, ValueError):
+                    pass
 
             if ev_type in ("series-started", "tournament-started-series", "series-metadata"):
                 series_id = str(ev.get("seriesId") or target.get("id") or series_id)
@@ -191,7 +231,7 @@ def parse_grid_jsonl_lines(
                 )
                 series_date = str(
                     ev.get("date")
-                    or (record.get("occurredAt") or "")[:10]
+                    or (str(record.get("occurredAt") or "")[:10])
                     or series_date
                 )
                 fmt = str(ev.get("format") or target_state.get("format") or series_format)
@@ -200,25 +240,32 @@ def parse_grid_jsonl_lines(
                 patch = str(ev.get("patch") or patch)
 
                 teams = ev.get("teams") or target_state.get("teams") or []
-                if len(teams) >= 2:
-                    blue_team_id = str(teams[0].get("id") or blue_team_id)
-                    blue_team_name = str(teams[0].get("name") or blue_team_id)
-                    red_team_id = str(teams[1].get("id") or red_team_id)
-                    red_team_name = str(teams[1].get("name") or red_team_id)
-                for team in teams:
-                    t_id = str(team.get("id") or "")
-                    for idx, p in enumerate(team.get("players") or []):
-                        pname = str(p.get("name") or p.get("id") or "")
-                        if pname and t_id:
-                            player_team_lookup[pname] = t_id
-                            player_role_lookup[pname] = _normalize_role(p.get("role"), idx)
+                if isinstance(teams, list) and len(teams) >= 2:
+                    if isinstance(teams[0], dict):
+                        blue_team_id = str(teams[0].get("id") or blue_team_id)
+                        blue_team_name = str(teams[0].get("name") or blue_team_id)
+                    if isinstance(teams[1], dict):
+                        red_team_id = str(teams[1].get("id") or red_team_id)
+                        red_team_name = str(teams[1].get("name") or red_team_id)
+                if isinstance(teams, list):
+                    for team in teams:
+                        if not isinstance(team, dict):
+                            continue
+                        t_id = str(team.get("id") or "")
+                        for idx, p in enumerate(team.get("players") or []):
+                            if not isinstance(p, dict):
+                                continue
+                            pname = str(p.get("name") or p.get("id") or "")
+                            if pname and t_id:
+                                player_team_lookup[pname] = t_id
+                                player_role_lookup[pname] = _normalize_role(p.get("role"), idx)
 
             elif ev_type in ("game-started", "series-started-game"):
-                gnum = int(
-                    ev.get("gameNumber")
-                    or target_state.get("sequenceNumber")
-                    or current_game_num
-                )
+                raw_g = ev.get("gameNumber") or target_state.get("sequenceNumber") or current_game_num
+                try:
+                    gnum = max(1, min(5, int(raw_g)))
+                except (TypeError, ValueError):
+                    gnum = current_game_num
                 current_game_num = gnum
                 b_id = str(ev.get("blueTeamId") or blue_team_id)
                 r_id = str(ev.get("redTeamId") or red_team_id)
@@ -235,7 +282,7 @@ def parse_grid_jsonl_lines(
                     ev.get("champion")
                     or target_state.get("name")
                     or _extract_name(target)
-                )
+                ).strip()
                 if champ:
                     if side == "BLUE":
                         game.blue_bans.append(champ)
@@ -261,7 +308,9 @@ def parse_grid_jsonl_lines(
                     ev.get("champion")
                     or target_state.get("name")
                     or _extract_name(target)
-                )
+                ).strip()
+                if not champ:
+                    continue
                 idx = len(game.blue_picks) if side == "BLUE" else len(game.red_picks)
                 role = _normalize_role(
                     ev.get("role") or actor_state.get("role") or player_role_lookup.get(player_name),
@@ -279,7 +328,7 @@ def parse_grid_jsonl_lines(
                 else:
                     game.red_picks.append(pick)
 
-                if player_name != "Unknown" and champ:
+                if player_name != "Unknown":
                     resolved_tid = team_id or (game.blue_team_id if side == "BLUE" else game.red_team_id)
                     player_team_lookup[player_name] = resolved_tid
                     player_role_lookup[player_name] = role
@@ -365,19 +414,15 @@ def parse_grid_jsonl_lines(
                 t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num)
                 if "dragon" in ev_type:
                     mtype = "dragon"
-                    default_lane = "RIVER"
                     dx, dy = (66.0, 68.0)
                 elif "voidgrub" in ev_type:
                     mtype = "voidgrub"
-                    default_lane = "RIVER"
                     dx, dy = (34.0, 32.0)
                 elif "herald" in ev_type:
                     mtype = "herald"
-                    default_lane = "RIVER"
                     dx, dy = (34.0, 32.0)
                 else:
                     mtype = "baron"
-                    default_lane = "RIVER"
                     dx, dy = (33.0, 31.0)
 
                 team_id = str(ev.get("teamId") or actor_state.get("teamId") or actor.get("id") or game.blue_team_id)
@@ -389,7 +434,7 @@ def parse_grid_jsonl_lines(
                         event_type=mtype,  # type: ignore[arg-type]
                         team_id=team_id,
                         side=side,
-                        lane=default_lane,  # type: ignore[arg-type]
+                        lane="RIVER",
                         actor_name=_extract_name(actor) or None,
                         x=float(ev.get("x") if ev.get("x") is not None else dx),
                         y=float(ev.get("y") if ev.get("y") is not None else dy),
@@ -438,7 +483,7 @@ def parse_grid_jsonl_lines(
                         kills=int(ev.get("kills", existing.kills if existing else 0)),
                         deaths=int(ev.get("deaths", existing.deaths if existing else 0)),
                         assists=int(ev.get("assists", existing.assists if existing else 0)),
-                        cs_at_15=int(ev.get("csAt15", 130)),
+                        cs_at_15=int(ev.get("csAt15", 0)),
                         gold_diff_at_15=int(ev.get("goldDiffAt15", 0)),
                     )
 
@@ -456,10 +501,10 @@ def parse_grid_jsonl_lines(
 
                 dur = ev.get("durationSec")
                 if dur is not None:
-                    game.duration_seconds = int(dur)
+                    game.duration_seconds = max(0, int(dur))
                 else:
                     t_sec = resolve_timestamp_sec(ev, envelope_ts, gnum)
-                    game.duration_seconds = int(t_sec) if t_sec > 0 else 1850
+                    game.duration_seconds = int(t_sec) if t_sec > 0 else 0
 
                 winning_team_id = game.blue_team_id if game.winner_side == "BLUE" else game.red_team_id
                 for (pg, _), stat in player_stats_map.items():
@@ -481,10 +526,23 @@ def parse_grid_jsonl_lines(
         macro_events=macro_events,
         player_stats=list(player_stats_map.values()),
         source_file=source_file,
+        is_synthetic=is_synthetic,
+        data_source=data_source,
+        imported_at=datetime.now(timezone.utc).isoformat(),
     )
 
 
-def load_jsonl_file(path: Path) -> ParsedSeries:
+def load_jsonl_file(
+    path: Path,
+    *,
+    is_synthetic: bool = False,
+    data_source: str = "Local GRID JSONL",
+) -> ParsedSeries:
     raw = path.read_bytes()
     text = decode_jsonl_payload(raw)
-    return parse_grid_jsonl_lines(text.splitlines(), source_file=path.name)
+    return parse_grid_jsonl_lines(
+        text.splitlines(),
+        source_file=path.name,
+        is_synthetic=is_synthetic,
+        data_source=data_source,
+    )

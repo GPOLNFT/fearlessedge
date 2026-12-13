@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Activity, Compass, Flame, ShieldAlert, Swords } from "lucide-react";
+import { Activity, AlertTriangle, Compass, Flame, Info, ShieldAlert, Swords } from "lucide-react";
 import { MacroFingerprintResponse } from "../types";
 
 interface MacroViewProps {
@@ -7,11 +7,16 @@ interface MacroViewProps {
   oppMacro: MacroFingerprintResponse | null;
 }
 
-function fmtSec(sec: number | null): string {
+function fmtSec(sec: number | null | undefined): string {
   if (sec === null || sec === undefined) return "—";
   const m = Math.floor(sec / 60);
   const s = Math.round(sec % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function fmtPct(val: number | null | undefined): string {
+  if (val === null || val === undefined) return "—";
+  return `${val}%`;
 }
 
 export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
@@ -20,7 +25,9 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
   if (!myMacro || !oppMacro) {
     return (
       <div className="panel">
-        <p style={{ color: "var(--text-secondary)" }}>Loading GRID macro telemetry...</p>
+        <p style={{ color: "var(--text-secondary)" }}>
+          No macro telemetry available for the active teams in this data mode.
+        </p>
       </div>
     );
   }
@@ -31,6 +38,17 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
 
   return (
     <div>
+      {(!myMacro.sample_sufficient || !oppMacro.sample_sufficient) && (
+        <div className="alert-banner warn">
+          <AlertTriangle size={16} />
+          <span>
+            Insufficient sample warning: macro heuristic indices require at least 3 observed games per
+            team ({myMacro.team_id}: {myMacro.games_analyzed}G, {oppMacro.team_id}:{" "}
+            {oppMacro.games_analyzed}G). Suppressed indices are displayed as "—".
+          </span>
+        </div>
+      )}
+
       {/* KPI Comparison Header */}
       <div className="grid-equal">
         {[
@@ -40,83 +58,93 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
           <div className="panel" key={data.team_id}>
             <div className="panel-header">
               <div>
-                <div style={{ fontSize: 11, color: accent, fontWeight: 800 }}>{label}</div>
+                <div style={{ fontSize: 11, color: accent, fontWeight: 800 }}>
+                  {label} · {data.provenance.is_synthetic ? "SYNTHETIC DEMO" : "OBSERVED DATA"}
+                </div>
                 <h3 className="panel-title" style={{ fontSize: 18, marginTop: 2 }}>
                   <Activity size={18} color={accent} />
                   {data.team_name} ({data.games_analyzed}G / {data.series_analyzed} Series)
                 </h3>
               </div>
               <div className="mono" style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                WR <strong style={{ color: "var(--text-primary)" }}>{data.win_rate_pct}%</strong>
-                {" · "}B {data.blue_win_rate_pct}% / R {data.red_win_rate_pct}%
+                WR <strong style={{ color: "var(--text-primary)" }}>{fmtPct(data.win_rate_pct)}</strong>
+                {" · "}B {fmtPct(data.blue_win_rate_pct)} / R {fmtPct(data.red_win_rate_pct)}
               </div>
             </div>
 
             <div className="kpi-grid">
               <div className="kpi-box">
-                <div className="kpi-label">First Blood %</div>
+                <div className="kpi-label">First Blood % (Observed)</div>
                 <div className="kpi-value mono" style={{ color: accent }}>
-                  {data.first_blood_rate_pct}%
+                  {fmtPct(data.first_blood_rate_pct)}
                 </div>
                 <div className="kpi-sub">Avg Time: {fmtSec(data.avg_first_blood_sec)}</div>
               </div>
               <div className="kpi-box">
-                <div className="kpi-label">Grub Priority</div>
+                <div className="kpi-label">Grub Priority (Observed)</div>
                 <div className="kpi-value mono" style={{ color: "var(--gold)" }}>
-                  {data.voidgrub_over_dragon_priority_pct}%
+                  {fmtPct(data.voidgrub_over_dragon_priority_pct)}
                 </div>
                 <div className="kpi-sub">
-                  1st Grub {data.first_voidgrub_rate_pct}% ({fmtSec(data.avg_first_voidgrub_sec)})
+                  1st Grub {fmtPct(data.first_voidgrub_rate_pct)} ({fmtSec(data.avg_first_voidgrub_sec)})
                 </div>
               </div>
               <div className="kpi-box">
-                <div className="kpi-label">First Dragon %</div>
+                <div className="kpi-label">First Dragon % (Observed)</div>
                 <div className="kpi-value mono" style={{ color: "var(--emerald)" }}>
-                  {data.first_dragon_rate_pct}%
+                  {fmtPct(data.first_dragon_rate_pct)}
                 </div>
                 <div className="kpi-sub">Avg Time: {fmtSec(data.avg_first_dragon_sec)}</div>
               </div>
               <div className="kpi-box">
-                <div className="kpi-label">Early Aggression</div>
-                <div className="kpi-value mono">{data.early_aggression_index}</div>
-                <div className="kpi-sub">1st Tower {fmtSec(data.avg_first_tower_sec)}</div>
+                <div className="kpi-label">Aggression Index (Heuristic)</div>
+                <div className="kpi-value mono">
+                  {data.early_aggression_index !== null ? data.early_aggression_index : "—"}
+                </div>
+                <div className="kpi-sub">
+                  1st Tower {fmtSec(data.avg_first_tower_sec)} · Avg Len{" "}
+                  {fmtSec(data.avg_game_duration_sec)}
+                </div>
               </div>
             </div>
 
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: 12,
-                  marginBottom: 5,
-                }}
-              >
-                <span style={{ color: "var(--gold)", fontWeight: 600 }}>
-                  Voidgrub First ({data.voidgrub_over_dragon_priority_pct}%)
-                </span>
-                <span style={{ color: "var(--emerald)", fontWeight: 600 }}>
-                  Dragon First ({Math.max(0, 100 - data.voidgrub_over_dragon_priority_pct).toFixed(1)}%)
-                </span>
-              </div>
-              <div
-                style={{
-                  height: 10,
-                  borderRadius: 999,
-                  background: "var(--emerald-soft)",
-                  border: "1px solid var(--border)",
-                  overflow: "hidden",
-                }}
-              >
+            {data.voidgrub_over_dragon_priority_pct !== null && (
+              <div>
                 <div
                   style={{
-                    width: `${data.voidgrub_over_dragon_priority_pct}%`,
-                    height: "100%",
-                    background: "linear-gradient(90deg, #f59e0b, #fbbf24)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: 12,
+                    marginBottom: 5,
                   }}
-                />
+                >
+                  <span style={{ color: "var(--gold)", fontWeight: 600 }}>
+                    Voidgrub First ({data.voidgrub_over_dragon_priority_pct}%)
+                  </span>
+                  <span style={{ color: "var(--emerald)", fontWeight: 600 }}>
+                    Dragon First (
+                    {Math.max(0, 100 - data.voidgrub_over_dragon_priority_pct).toFixed(1)}%)
+                  </span>
+                </div>
+                <div
+                  style={{
+                    height: 10,
+                    borderRadius: 999,
+                    background: "var(--emerald-soft)",
+                    border: "1px solid var(--border)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${data.voidgrub_over_dragon_priority_pct}%`,
+                      height: "100%",
+                      background: "linear-gradient(90deg, #f59e0b, #fbbf24)",
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         ))}
       </div>
@@ -127,15 +155,12 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
           <div className="panel-header">
             <h3 className="panel-title">
               <Swords size={16} color="var(--c9-cyan)" />
-              Early-Game Tempo &amp; Lane Pressure Fingerprint ({oppMacro.team_name})
+              Early-Game Tempo &amp; Lane Pressure ({oppMacro.team_name})
             </h3>
-            <span className="badge-zero">Pure GRID JSONL Aggregation</span>
+            <span className="conf-pill">{oppMacro.provenance.confidence_level} SAMPLE</span>
           </div>
 
-          <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>
-              Kills / Deaths &amp; Objectives per Game by Time Window
-            </div>
+          <div className="table-wrap" style={{ marginBottom: 18 }}>
             <table className="table">
               <thead>
                 <tr>
@@ -178,32 +203,19 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
 
           <div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>
-              Lane Pressure Index (0–15 min Skirmishes, FB Share, First Tower &amp; GD@15)
+              Lane Pressure Index (Heuristic, suppressed when &lt;3G) &amp; Observed GD@15
             </div>
             {oppMacro.lane_pressure.map((lp) => (
-              <div
-                key={lp.lane}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "60px 1fr 75px 75px 85px",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "8px 10px",
-                  background: "var(--bg-card)",
-                  borderRadius: 8,
-                  marginBottom: 6,
-                  fontSize: 12,
-                }}
-              >
+              <div key={lp.lane} className="lane-pressure-row">
                 <span className="role-tag">{lp.lane}</span>
                 <div>
                   <div className="bar-track">
                     <div
                       className="bar-fill"
                       style={{
-                        width: `${lp.pressure_index}%`,
+                        width: `${lp.pressure_index ?? 0}%`,
                         background:
-                          lp.pressure_index >= 55
+                          (lp.pressure_index ?? 0) >= 55
                             ? "linear-gradient(90deg, #f59e0b, #ef4444)"
                             : undefined,
                       }}
@@ -215,12 +227,39 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
                 <span
                   className="mono"
                   style={{
-                    color: lp.avg_gold_diff_15 >= 0 ? "var(--emerald)" : "var(--crimson)",
+                    color:
+                      lp.avg_gold_diff_15 === null
+                        ? "var(--text-muted)"
+                        : lp.avg_gold_diff_15 >= 0
+                          ? "var(--emerald)"
+                          : "var(--crimson)",
                   }}
                 >
-                  {lp.avg_gold_diff_15 >= 0 ? "+" : ""}
-                  {lp.avg_gold_diff_15}g@15
+                  {lp.avg_gold_diff_15 !== null
+                    ? `${lp.avg_gold_diff_15 >= 0 ? "+" : ""}${lp.avg_gold_diff_15}g@15`
+                    : "—"}
                 </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              marginTop: 14,
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "var(--bg-card)",
+              border: "1px solid var(--border)",
+              fontSize: 11,
+              color: "var(--text-secondary)",
+            }}
+          >
+            <div style={{ fontWeight: 700, color: "var(--text-primary)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+              <Info size={13} /> Calculation Definitions (Observed vs Heuristic)
+            </div>
+            {Object.entries(oppMacro.calculation_notes).map(([k, desc]) => (
+              <div key={k} style={{ marginBottom: 2 }}>
+                <code style={{ color: "var(--c9-cyan)" }}>{k}</code>: {desc}
               </div>
             ))}
           </div>

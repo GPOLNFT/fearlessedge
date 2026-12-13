@@ -1,0 +1,320 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { DraftWarRoom } from "../components/DraftWarRoom";
+import { FearlessSimulationResponse } from "../types";
+import { validateNextDraftAction } from "../utils/draftRules";
+
+const MOCK_SIM: FearlessSimulationResponse = {
+  provenance: {
+    data_mode: "demo",
+    is_synthetic: true,
+    data_source: "Synthetic Demo Dataset",
+    matches_count: 8,
+    series_count: 4,
+    observations_count: 80,
+    last_updated: "2026-12-14T00:00:00Z",
+    basis: "heuristic",
+    confidence_level: "HIGH",
+    note: "Demo synthetic test",
+  },
+  my_team_id: "C9",
+  my_team_name: "Cloud9",
+  opponent_team_id: "TL",
+  opponent_team_name: "Team Liquid",
+  series_format: "Bo5",
+  fearless_mode: "hard",
+  current_game_number: 3,
+  locked_champions: [],
+  opponent_locked_count: 0,
+  total_locked_count: 0,
+  opponent_pools: [],
+  my_pools: [],
+  ban_recommendations: [],
+  pick_denial_recommendations: [],
+  critical_pinch_alerts: [],
+  blue_comp: {
+    picks_count: 0,
+    ad_count: 0,
+    ap_count: 0,
+    mixed_count: 0,
+    engage_score: 0,
+    frontline_score: 0,
+    waveclear_score: 0,
+    early_score: 0,
+    scaling_score: 0,
+    warnings: [],
+  },
+  red_comp: {
+    picks_count: 0,
+    ad_count: 0,
+    ap_count: 0,
+    mixed_count: 0,
+    engage_score: 0,
+    frontline_score: 0,
+    waveclear_score: 0,
+    early_score: 0,
+    scaling_score: 0,
+    warnings: [],
+  },
+  opponent_duos: [],
+  my_duos: [],
+  draft_step_advice: {
+    step_index: 0,
+    phase: "Ban Phase 1",
+    action: "BAN",
+    side: "BLUE",
+    label: "Blue Ban 1 (Your Turn — Pinch Opponent)",
+    recommendations: [
+      {
+        action: "BAN",
+        champion: "Ziggs",
+        ddragon: "Ziggs",
+        target_role: "MID",
+        target_player: "APA",
+        comfort_score: 82,
+        smoothed_win_rate: 64,
+        games_played: 5,
+        comfort_share_removed_pct: 41,
+        pinch_score: 85,
+        reason: "Targets APA MID pool.",
+        evidence_summary: "5G · 4W-1L",
+        pool_impact: "Drops comfort 3 -> 2",
+        alternatives: ["Corki"],
+        sample_size: 5,
+        confidence: "MEDIUM",
+        basis: "heuristic",
+      },
+    ],
+  },
+};
+
+describe("Draft Rule Engine (Frontend Parity)", () => {
+  it("prevents duplicate bans and enforces stage turn order", () => {
+    const dupBan = validateNextDraftAction({
+      champion: "Azir",
+      actionType: "BAN",
+      actingSide: "BLUE",
+      seriesFormat: "Bo5",
+      fearlessMode: "hard",
+      currentGameNumber: 1,
+      myTeamId: "C9",
+      opponentTeamId: "TL",
+      mySideCurrentGame: "BLUE",
+      priorGames: [],
+      currentBans: ["Azir"],
+      currentBluePicks: [],
+      currentRedPicks: [],
+      activeDraftStep: 2,
+    });
+    expect(dupBan.valid).toBe(false);
+    expect(dupBan.reason).toMatch(/Duplicate ban/i);
+
+    const wrongTurn = validateNextDraftAction({
+      champion: "Orianna",
+      actionType: "PICK",
+      actingSide: "BLUE",
+      role: "MID",
+      seriesFormat: "Bo5",
+      fearlessMode: "hard",
+      currentGameNumber: 1,
+      myTeamId: "C9",
+      opponentTeamId: "TL",
+      mySideCurrentGame: "BLUE",
+      priorGames: [],
+      currentBans: [],
+      currentBluePicks: [],
+      currentRedPicks: [],
+      activeDraftStep: 0,
+    });
+    expect(wrongTurn.valid).toBe(false);
+    expect(wrongTurn.reason).toMatch(/Blue Ban 1/i);
+  });
+
+  it("enforces Hard vs Soft Fearless restrictions cleanly", () => {
+    const prior = [
+      {
+        game_number: 1,
+        blue_team_id: "C9",
+        red_team_id: "TL",
+        duration_seconds: 1800,
+        blue_bans: [],
+        red_bans: [],
+        blue_picks: [{ champion: "Azir", role: "MID" as const, side: "BLUE" as const }],
+        red_picks: [{ champion: "Ziggs", role: "MID" as const, side: "RED" as const }],
+      },
+    ];
+
+    const hardBlocked = validateNextDraftAction({
+      champion: "Azir",
+      actionType: "PICK",
+      actingSide: "RED",
+      role: "MID",
+      seriesFormat: "Bo5",
+      fearlessMode: "hard",
+      currentGameNumber: 2,
+      myTeamId: "C9",
+      opponentTeamId: "TL",
+      mySideCurrentGame: "BLUE",
+      priorGames: prior,
+      currentBans: [],
+      currentBluePicks: [],
+      currentRedPicks: [],
+      activeDraftStep: 7,
+    });
+    expect(hardBlocked.valid).toBe(false);
+    expect(hardBlocked.reason).toMatch(/Fearless rule violation/i);
+
+    const softAllowed = validateNextDraftAction({
+      champion: "Azir",
+      actionType: "PICK",
+      actingSide: "RED",
+      role: "MID",
+      seriesFormat: "Bo5",
+      fearlessMode: "soft",
+      currentGameNumber: 2,
+      myTeamId: "C9",
+      opponentTeamId: "TL",
+      mySideCurrentGame: "BLUE",
+      priorGames: prior,
+      currentBans: [],
+      currentBluePicks: [],
+      currentRedPicks: [],
+      activeDraftStep: 7,
+    });
+    expect(softAllowed.valid).toBe(true);
+  });
+});
+
+describe("DraftWarRoom 30s Stage Timer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts down and fires timeout callback once at 0s", () => {
+    const onTimeout = vi.fn();
+    render(
+      <DraftWarRoom
+        simResult={MOCK_SIM}
+        myTeamId="C9"
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        visiblePriorGames={[]}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={onTimeout}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("30s");
+    fireEvent.click(screen.getByRole("button", { name: /Start 30s Clock/i }));
+
+    act(() => {
+      vi.advanceTimersByTime(30250);
+    });
+
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("0s");
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    // Extra ticks must not trigger duplicate timeout actions
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("App Data Modes & Empty Live State", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("displays explicit DEMO banner and switches to empty LIVE state without synthetic fallback", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/teams?data_mode=demo")) {
+        return new Response(
+          JSON.stringify([
+            {
+              team_id: "C9",
+              team_name: "Cloud9",
+              region: "LTA",
+              games_played: 8,
+              series_played: 4,
+              win_rate_pct: 62.5,
+              roster: {},
+              data_mode: "demo",
+              is_synthetic: true,
+            },
+            {
+              team_id: "TL",
+              team_name: "Team Liquid",
+              region: "LTA",
+              games_played: 8,
+              series_played: 4,
+              win_rate_pct: 50,
+              roster: {},
+              data_mode: "demo",
+              is_synthetic: true,
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/teams?data_mode=live") || url.includes("/api/series?data_mode=live")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/api/series?data_mode=demo")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/api/simulate/fearless")) {
+        return new Response(JSON.stringify(MOCK_SIM), { status: 200 });
+      }
+      if (url.includes("/api/report/dossier")) {
+        return new Response(
+          JSON.stringify({
+            provenance: MOCK_SIM.provenance,
+            matchup_title: "C9 vs TL",
+            generated_by: "FearlessEdge",
+            series_format: "Bo5",
+            fearless_mode: "hard",
+            recommended_side: "BLUE",
+            side_rationale: "Blue WR higher",
+            executive_verdict: "Verdict",
+            assumptions_summary: [],
+            opponent_collapse_curves: [],
+            priority_ban_plan: [],
+            duo_threats: [],
+            macro_counter_bullets: [],
+            markdown_report: "# Dossier",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("data-mode-banner")).toHaveTextContent("DEMO / SYNTHETIC DATA");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /LIVE GRID DATA/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("data-mode-banner")).toHaveTextContent("LIVE GRID / UPLOADED DATA");
+      expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
+    });
+  });
+});

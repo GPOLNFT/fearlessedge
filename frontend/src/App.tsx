@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Database,
   Download,
   FileText,
+  FlaskConical,
   Radar,
+  Radio,
   RotateCcw,
   Swords,
 } from "lucide-react";
@@ -13,6 +16,7 @@ import { GridHubView } from "./components/GridHubView";
 import { MacroView } from "./components/MacroView";
 import { ScoutingDossierView } from "./components/ScoutingDossierView";
 import {
+  DataMode,
   DraftPick,
   FearlessMode,
   FearlessSimulationRequest,
@@ -26,33 +30,12 @@ import {
   Side,
   TeamSummary,
 } from "./types";
+import { COMPETITIVE_DRAFT_ORDER, validateNextDraftAction } from "./utils/draftRules";
 
 type ActiveTab = "fearless" | "dossier" | "macro" | "grid";
 
-const COMPETITIVE_STEP_META: Array<{ action: "BAN" | "PICK"; side: Side }> = [
-  { action: "BAN", side: "BLUE" },
-  { action: "BAN", side: "RED" },
-  { action: "BAN", side: "BLUE" },
-  { action: "BAN", side: "RED" },
-  { action: "BAN", side: "BLUE" },
-  { action: "BAN", side: "RED" },
-  { action: "PICK", side: "BLUE" },
-  { action: "PICK", side: "RED" },
-  { action: "PICK", side: "RED" },
-  { action: "PICK", side: "BLUE" },
-  { action: "PICK", side: "BLUE" },
-  { action: "PICK", side: "RED" },
-  { action: "BAN", side: "RED" },
-  { action: "BAN", side: "BLUE" },
-  { action: "BAN", side: "RED" },
-  { action: "BAN", side: "BLUE" },
-  { action: "PICK", side: "RED" },
-  { action: "PICK", side: "BLUE" },
-  { action: "PICK", side: "BLUE" },
-  { action: "PICK", side: "RED" },
-];
-
 export const App: React.FC = () => {
+  const [dataMode, setDataMode] = useState<DataMode>("demo");
   const [activeTab, setActiveTab] = useState<ActiveTab>("fearless");
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [seriesList, setSeriesList] = useState<ParsedSeries[]>([]);
@@ -68,33 +51,23 @@ export const App: React.FC = () => {
   const [currentBans, setCurrentBans] = useState<string[]>([]);
   const [currentBluePicks, setCurrentBluePicks] = useState<DraftPick[]>([]);
   const [currentRedPicks, setCurrentRedPicks] = useState<DraftPick[]>([]);
-  const [stageHistory, setStageHistory] = useState<Array<{ action: "BAN" | "PICK"; side: Side; champion: string }>>([]);
+  const [stageHistory, setStageHistory] = useState<
+    Array<{ action: "BAN" | "PICK"; side: Side; champion: string }>
+  >([]);
 
   const [simResult, setSimResult] = useState<FearlessSimulationResponse | null>(null);
   const [dossier, setDossier] = useState<ScoutingDossierResponse | null>(null);
   const [myMacro, setMyMacro] = useState<MacroFingerprintResponse | null>(null);
   const [oppMacro, setOppMacro] = useState<MacroFingerprintResponse | null>(null);
+  const [stageNotice, setStageNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const loadInitialData = useCallback(async () => {
-    try {
-      const [tList, sList] = await Promise.all([api.listTeams(), api.listSeries()]);
-      setTeams(tList);
-      setSeriesList(sList);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to connect to FearlessEdge API");
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadInitialData();
-  }, [loadInitialData]);
 
   const clearCurrentGameDraft = useCallback(() => {
     setCurrentBans([]);
     setCurrentBluePicks([]);
     setCurrentRedPicks([]);
     setStageHistory([]);
+    setStageNotice(null);
   }, []);
 
   const autoSeedPriorGames = useCallback(
@@ -108,25 +81,62 @@ export const App: React.FC = () => {
 
       if (match) {
         setPriorGames(match.games);
-        setCurrentGameNumber(Math.min(5, Math.max(3, Math.min(4, match.games.length))));
+        setCurrentGameNumber(Math.min(5, Math.max(1, Math.min(3, match.games.length))));
       } else {
         setPriorGames([]);
+        setCurrentGameNumber(1);
       }
       clearCurrentGameDraft();
     },
     [clearCurrentGameDraft]
   );
 
+  const loadModeData = useCallback(
+    async (targetMode: DataMode) => {
+      try {
+        const [tList, sList] = await Promise.all([
+          api.listTeams(targetMode),
+          api.listSeries(targetMode),
+        ]);
+        setTeams(tList);
+        setSeriesList(sList);
+        setError(null);
+
+        if (tList.length >= 2) {
+          const hasCurrentPair =
+            tList.some((t) => t.team_id === myTeamId) &&
+            tList.some((t) => t.team_id === oppTeamId) &&
+            myTeamId !== oppTeamId;
+          const nextMy = hasCurrentPair ? myTeamId : tList[0].team_id;
+          const nextOpp = hasCurrentPair ? oppTeamId : tList[1].team_id;
+          setMyTeamId(nextMy);
+          setOppTeamId(nextOpp);
+          autoSeedPriorGames(nextMy, nextOpp, sList);
+        } else {
+          setSimResult(null);
+          setDossier(null);
+          setMyMacro(null);
+          setOppMacro(null);
+          setPriorGames([]);
+          clearCurrentGameDraft();
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load FearlessEdge dataset");
+      }
+    },
+    [myTeamId, oppTeamId, autoSeedPriorGames, clearCurrentGameDraft]
+  );
+
   useEffect(() => {
-    if (seriesList.length > 0 && priorGames.length === 0) {
-      autoSeedPriorGames(myTeamId, oppTeamId, seriesList);
-    }
-  }, [seriesList, myTeamId, oppTeamId, priorGames.length, autoSeedPriorGames]);
+    void loadModeData(dataMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataMode]);
 
   const activeStep = stageHistory.length;
 
   const simPayload: FearlessSimulationRequest = useMemo(
     () => ({
+      data_mode: dataMode,
       my_team_id: myTeamId,
       opponent_team_id: oppTeamId,
       series_format: seriesFormat,
@@ -140,6 +150,7 @@ export const App: React.FC = () => {
       active_draft_step: Math.min(20, activeStep),
     }),
     [
+      dataMode,
       myTeamId,
       oppTeamId,
       seriesFormat,
@@ -155,7 +166,12 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    const validTeams =
+      teams.some((t) => t.team_id === myTeamId) &&
+      teams.some((t) => t.team_id === oppTeamId);
+    if (!validTeams) return;
+
     let cancelled = false;
     Promise.all([api.simulateFearless(simPayload), api.getDossier(simPayload)])
       .then(([simRes, dosRes]) => {
@@ -171,12 +187,17 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [simPayload, myTeamId, oppTeamId]);
+  }, [simPayload, teams, myTeamId, oppTeamId]);
 
   useEffect(() => {
-    if (!myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
+    const validTeams =
+      teams.some((t) => t.team_id === myTeamId) &&
+      teams.some((t) => t.team_id === oppTeamId);
+    if (!validTeams) return;
+
     let cancelled = false;
-    Promise.all([api.getMacro(myTeamId), api.getMacro(oppTeamId)])
+    Promise.all([api.getMacro(myTeamId, dataMode), api.getMacro(oppTeamId, dataMode)])
       .then(([m1, m2]) => {
         if (!cancelled) {
           setMyMacro(m1);
@@ -184,68 +205,132 @@ export const App: React.FC = () => {
         }
       })
       .catch(() => {
-        // ignore transient macro error
+        // handled via empty state
       });
     return () => {
       cancelled = true;
     };
-  }, [myTeamId, oppTeamId]);
+  }, [dataMode, teams, myTeamId, oppTeamId]);
 
-  const handleToggleBan = (champ: string) => {
-    setCurrentBans((prev) =>
-      prev.some((b) => b.toLowerCase() === champ.toLowerCase())
-        ? prev.filter((b) => b.toLowerCase() !== champ.toLowerCase())
-        : [...prev, champ]
-    );
-  };
+  const handleExecuteStageAction = useCallback(
+    (champion: string, role?: Role) => {
+      if (activeStep >= COMPETITIVE_DRAFT_ORDER.length) {
+        setStageNotice("Draft is already complete (20/20 steps).");
+        return;
+      }
+      const stepMeta = COMPETITIVE_DRAFT_ORDER[activeStep];
+      const check = validateNextDraftAction({
+        champion,
+        actionType: stepMeta.action,
+        actingSide: stepMeta.side,
+        role: stepMeta.action === "PICK" ? role || null : null,
+        seriesFormat,
+        fearlessMode,
+        currentGameNumber,
+        myTeamId,
+        opponentTeamId: oppTeamId,
+        mySideCurrentGame: mySide,
+        priorGames: priorGames.filter((g) => g.game_number < currentGameNumber),
+        currentBans,
+        currentBluePicks,
+        currentRedPicks,
+        activeDraftStep: activeStep,
+      });
 
-  const handleQuickPick = (champ: string, role: Role, forMyTeam: boolean) => {
-    const targetSide: Side = forMyTeam ? mySide : mySide === "BLUE" ? "RED" : "BLUE";
-    const pick: DraftPick = { champion: champ, role, side: targetSide };
-    if (targetSide === "BLUE") {
-      setCurrentBluePicks((prev) =>
-        prev.some((p) => p.champion.toLowerCase() === champ.toLowerCase())
-          ? prev.filter((p) => p.champion.toLowerCase() !== champ.toLowerCase())
-          : [...prev, pick]
-      );
-    } else {
-      setCurrentRedPicks((prev) =>
-        prev.some((p) => p.champion.toLowerCase() === champ.toLowerCase())
-          ? prev.filter((p) => p.champion.toLowerCase() !== champ.toLowerCase())
-          : [...prev, pick]
-      );
-    }
-  };
+      if (!check.valid) {
+        setStageNotice(`Rejected: ${check.reason}`);
+        return;
+      }
 
-  const handleExecuteStageAction = (champion: string, role?: Role) => {
-    if (activeStep >= COMPETITIVE_STEP_META.length) return;
-    const stepMeta = COMPETITIVE_STEP_META[activeStep];
-    if (stepMeta.action === "BAN") {
-      setCurrentBans((prev) =>
-        prev.some((b) => b.toLowerCase() === champion.toLowerCase()) ? prev : [...prev, champion]
-      );
-    } else {
-      const pick: DraftPick = { champion, role: role || null, side: stepMeta.side };
-      if (stepMeta.side === "BLUE") {
-        setCurrentBluePicks((prev) => [...prev, pick]);
+      setStageNotice(null);
+      if (stepMeta.action === "BAN") {
+        setCurrentBans((prev) => [...prev, champion]);
       } else {
-        setCurrentRedPicks((prev) => [...prev, pick]);
+        const pick: DraftPick = { champion, role: role || null, side: stepMeta.side };
+        if (stepMeta.side === "BLUE") {
+          setCurrentBluePicks((prev) => [...prev, pick]);
+        } else {
+          setCurrentRedPicks((prev) => [...prev, pick]);
+        }
+      }
+      setStageHistory((prev) => [...prev, { ...stepMeta, champion }]);
+    },
+    [
+      activeStep,
+      seriesFormat,
+      fearlessMode,
+      currentGameNumber,
+      myTeamId,
+      oppTeamId,
+      mySide,
+      priorGames,
+      currentBans,
+      currentBluePicks,
+      currentRedPicks,
+    ]
+  );
+
+  const handleTimeoutAction = useCallback(() => {
+    if (activeStep >= COMPETITIVE_DRAFT_ORDER.length) return;
+    const recs = simResult?.draft_step_advice?.recommendations ?? [];
+    for (const r of recs) {
+      const stepMeta = COMPETITIVE_DRAFT_ORDER[activeStep];
+      const check = validateNextDraftAction({
+        champion: r.champion,
+        actionType: stepMeta.action,
+        actingSide: stepMeta.side,
+        role: stepMeta.action === "PICK" ? r.target_role : null,
+        seriesFormat,
+        fearlessMode,
+        currentGameNumber,
+        myTeamId,
+        opponentTeamId: oppTeamId,
+        mySideCurrentGame: mySide,
+        priorGames: priorGames.filter((g) => g.game_number < currentGameNumber),
+        currentBans,
+        currentBluePicks,
+        currentRedPicks,
+        activeDraftStep: activeStep,
+      });
+      if (check.valid) {
+        handleExecuteStageAction(r.champion, r.target_role);
+        setStageNotice(
+          `Stage Timer Expired (0s): Auto-executed ${stepMeta.label} -> ${r.champion}.`
+        );
+        return;
       }
     }
-    setStageHistory((prev) => [...prev, { ...stepMeta, champion }]);
-  };
+    setStageNotice(
+      `Stage Timer Expired (0s): No valid automatic recommendation found for ${COMPETITIVE_DRAFT_ORDER[activeStep].label}.`
+    );
+  }, [
+    activeStep,
+    simResult,
+    seriesFormat,
+    fearlessMode,
+    currentGameNumber,
+    myTeamId,
+    oppTeamId,
+    mySide,
+    priorGames,
+    currentBans,
+    currentBluePicks,
+    currentRedPicks,
+    handleExecuteStageAction,
+  ]);
 
   const handleUndoStage = () => {
     if (stageHistory.length === 0) return;
     const last = stageHistory[stageHistory.length - 1];
     if (last.action === "BAN") {
-      setCurrentBans((prev) => prev.filter((b) => b.toLowerCase() !== last.champion.toLowerCase()));
+      setCurrentBans((prev) => prev.slice(0, -1));
     } else if (last.side === "BLUE") {
       setCurrentBluePicks((prev) => prev.slice(0, -1));
     } else {
       setCurrentRedPicks((prev) => prev.slice(0, -1));
     }
     setStageHistory((prev) => prev.slice(0, -1));
+    setStageNotice(null);
   };
 
   const handleExportBrief = async () => {
@@ -257,11 +342,20 @@ export const App: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `fearlessedge-${myTeamId}-vs-${oppTeamId}-G${currentGameNumber}.json`;
+      a.download = `fearlessedge-${dataMode}-${myTeamId}-vs-${oppTeamId}-G${currentGameNumber}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Export failed");
+    }
+  };
+
+  const handleDataUpdated = async (switchToLive?: boolean) => {
+    if (switchToLive) {
+      setDataMode("live");
+      await loadModeData("live");
+    } else {
+      await loadModeData(dataMode);
     }
   };
 
@@ -270,28 +364,47 @@ export const App: React.FC = () => {
     setOppTeamId(s.red_team_id);
     setSeriesFormat(s.format);
     setPriorGames(s.games);
-    setCurrentGameNumber(Math.min(5, Math.max(2, s.games.length)));
+    setCurrentGameNumber(Math.min(5, Math.max(1, Math.min(3, s.games.length))));
     clearCurrentGameDraft();
     setActiveTab("fearless");
   };
 
   const maxGames = seriesFormat === "Bo3" ? 3 : 5;
   const visiblePriorGames = priorGames.filter((g) => g.game_number < currentGameNumber);
+  const liveEmpty = dataMode === "live" && teams.length < 2;
 
   return (
     <div className="app-shell">
+      {/* Header */}
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark">FE</div>
           <div>
             <div className="brand-title">
               FearlessEdge
-              <span className="badge-zero">0 AI CREDITS · GRID TELEMETRY ENGINE</span>
+              <span className="badge-zero">0 AI CREDITS</span>
             </div>
             <div className="brand-sub">
-              Cloud9 × JetBrains Hackathon · 20-Step Fearless Draft War Room &amp; Early Macro Scouting
+              Cloud9 × JetBrains Hackathon · Pro LoL Fearless Draft &amp; Macro Scouting
             </div>
           </div>
+        </div>
+
+        <div className="mode-switcher" role="group" aria-label="Data mode selection">
+          <button
+            className={`mode-btn demo ${dataMode === "demo" ? "active" : ""}`}
+            onClick={() => setDataMode("demo")}
+          >
+            <FlaskConical size={14} />
+            DEMO / SYNTHETIC
+          </button>
+          <button
+            className={`mode-btn live ${dataMode === "live" ? "active" : ""}`}
+            onClick={() => setDataMode("live")}
+          >
+            <Radio size={14} />
+            LIVE GRID DATA
+          </button>
         </div>
 
         <nav className="nav-tabs">
@@ -326,140 +439,218 @@ export const App: React.FC = () => {
         </nav>
       </header>
 
-      <section className="controls-bar">
-        <div className="field">
-          <label>My Team</label>
-          <select
-            value={myTeamId}
-            onChange={(e) => {
-              const next = e.target.value;
-              const nextOpp = next === oppTeamId ? myTeamId : oppTeamId;
-              if (next === oppTeamId) setOppTeamId(myTeamId);
-              setMyTeamId(next);
-              autoSeedPriorGames(next, nextOpp, seriesList);
-            }}
-          >
-            {teams.map((t) => (
-              <option key={t.team_id} value={t.team_id}>
-                {t.team_name} ({t.region})
-              </option>
-            ))}
-          </select>
+      {/* Unmistakable Data Mode & Provenance Health Banner */}
+      <div
+        className={`provenance-banner ${dataMode === "demo" ? "is-demo" : "is-live"}`}
+        data-testid="data-mode-banner"
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span className={`mode-tag ${dataMode}`}>
+            {dataMode === "demo" ? "DEMO / SYNTHETIC DATA" : "LIVE GRID / UPLOADED DATA"}
+          </span>
+          <span style={{ fontSize: 12 }}>
+            {dataMode === "demo"
+              ? "Synthetic GRID-schema sample datasets for offline evaluation — NOT real pro match statistics."
+              : seriesList.length > 0
+                ? `Loaded ${seriesList.length} imported series (${teams.length} teams).`
+                : "No live GRID or uploaded JSONL data loaded yet (zero synthetic fallback)."}
+          </span>
         </div>
+        {simResult?.provenance && (
+          <div className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+            Matches: {simResult.provenance.matches_count}G · Obs:{" "}
+            {simResult.provenance.observations_count} · Confidence:{" "}
+            <strong>{simResult.provenance.confidence_level}</strong>
+          </div>
+        )}
+      </div>
 
-        <div className="field">
-          <label>Opponent Team</label>
-          <select
-            value={oppTeamId}
-            onChange={(e) => {
-              const next = e.target.value;
-              const nextMy = next === myTeamId ? oppTeamId : myTeamId;
-              if (next === myTeamId) setMyTeamId(oppTeamId);
-              setOppTeamId(next);
-              autoSeedPriorGames(nextMy, next, seriesList);
-            }}
-          >
-            {teams.map((t) => (
-              <option key={t.team_id} value={t.team_id}>
-                {t.team_name} ({t.region})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field">
-          <label>Series Format &amp; Game</label>
-          <div style={{ display: "flex", gap: 6 }}>
+      {/* Matchup Controls */}
+      {!liveEmpty && (
+        <section className="controls-bar">
+          <div className="field">
+            <label>My Team</label>
             <select
-              value={seriesFormat}
+              value={myTeamId}
               onChange={(e) => {
-                const fmt = e.target.value as SeriesFormat;
-                setSeriesFormat(fmt);
-                if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
+                const next = e.target.value;
+                const nextOpp = next === oppTeamId ? myTeamId : oppTeamId;
+                if (next === oppTeamId) setOppTeamId(myTeamId);
+                setMyTeamId(next);
+                autoSeedPriorGames(next, nextOpp, seriesList);
               }}
             >
-              <option value="Bo5">Bo5</option>
-              <option value="Bo3">Bo3</option>
-            </select>
-            <select
-              value={currentGameNumber}
-              onChange={(e) => setCurrentGameNumber(Number(e.target.value))}
-            >
-              {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
-                <option key={g} value={g}>
-                  Game {g}
+              {teams.map((t) => (
+                <option key={t.team_id} value={t.team_id}>
+                  {t.team_name} ({t.region})
                 </option>
               ))}
             </select>
           </div>
-        </div>
 
-        <div className="field">
-          <label>Fearless Rule &amp; Side</label>
-          <div style={{ display: "flex", gap: 6 }}>
+          <div className="field">
+            <label>Opponent Team</label>
             <select
-              value={fearlessMode}
-              onChange={(e) => setFearlessMode(e.target.value as FearlessMode)}
+              value={oppTeamId}
+              onChange={(e) => {
+                const next = e.target.value;
+                const nextMy = next === myTeamId ? oppTeamId : myTeamId;
+                if (next === myTeamId) setMyTeamId(oppTeamId);
+                setOppTeamId(next);
+                autoSeedPriorGames(nextMy, next, seriesList);
+              }}
             >
-              <option value="hard">Hard Fearless (Mutual)</option>
-              <option value="soft">Soft Fearless (Team)</option>
-            </select>
-            <select value={mySide} onChange={(e) => setMySide(e.target.value as Side)}>
-              <option value="BLUE">Blue Side</option>
-              <option value="RED">Red Side</option>
+              {teams.map((t) => (
+                <option key={t.team_id} value={t.team_id}>
+                  {t.team_name} ({t.region})
+                </option>
+              ))}
             </select>
           </div>
-        </div>
 
-        <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-          <button
-            className="btn"
-            style={{ flex: 1 }}
-            onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
-          >
-            <RotateCcw size={14} />
-            Reset
-          </button>
-          <button className="btn btn-primary" style={{ flex: 1.2 }} onClick={handleExportBrief}>
-            <Download size={14} />
-            JSON
-          </button>
-        </div>
-      </section>
+          <div className="field">
+            <label>Series Format &amp; Game</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <select
+                value={seriesFormat}
+                onChange={(e) => {
+                  const fmt = e.target.value as SeriesFormat;
+                  setSeriesFormat(fmt);
+                  if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
+                }}
+              >
+                <option value="Bo5">Bo5</option>
+                <option value="Bo3">Bo3</option>
+              </select>
+              <select
+                value={currentGameNumber}
+                onChange={(e) => {
+                  setCurrentGameNumber(Number(e.target.value));
+                  clearCurrentGameDraft();
+                }}
+              >
+                {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
+                  <option key={g} value={g}>
+                    Game {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label>Fearless Rule &amp; Side</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <select
+                value={fearlessMode}
+                onChange={(e) => setFearlessMode(e.target.value as FearlessMode)}
+              >
+                <option value="hard">Hard Fearless (Mutual)</option>
+                <option value="soft">Soft Fearless (Team)</option>
+              </select>
+              <select value={mySide} onChange={(e) => setMySide(e.target.value as Side)}>
+                <option value="BLUE">Blue Side</option>
+                <option value="RED">Red Side</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+            <button
+              className="btn"
+              style={{ flex: 1 }}
+              onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
+            >
+              <RotateCcw size={14} />
+              Reset
+            </button>
+            <button
+              className="btn btn-primary"
+              style={{ flex: 1.2 }}
+              onClick={handleExportBrief}
+              disabled={!simResult}
+            >
+              <Download size={14} />
+              JSON
+            </button>
+          </div>
+        </section>
+      )}
 
       {error && <div className="alert-banner">{error}</div>}
 
-      {activeTab === "fearless" && simResult && (
-        <DraftWarRoom
-          simResult={simResult}
-          myTeamId={myTeamId}
-          mySide={mySide}
-          fearlessMode={fearlessMode}
-          currentGameNumber={currentGameNumber}
-          visiblePriorGames={visiblePriorGames}
-          currentBans={currentBans}
-          currentBluePicks={currentBluePicks}
-          currentRedPicks={currentRedPicks}
-          activeStep={activeStep}
-          onExecuteStageAction={handleExecuteStageAction}
-          onToggleBan={handleToggleBan}
-          onQuickPick={handleQuickPick}
-          onUndoStage={handleUndoStage}
-          onClearStage={clearCurrentGameDraft}
-        />
+      {/* Guided Empty State in Live Mode */}
+      {liveEmpty && activeTab !== "grid" ? (
+        <div className="panel" style={{ textAlign: "center", padding: "36px 24px" }}>
+          <AlertTriangle size={28} color="var(--gold)" style={{ marginBottom: 10 }} />
+          <h3 style={{ margin: "0 0 8px" }}>No Live GRID or Uploaded JSONL Data Loaded</h3>
+          <p
+            style={{
+              color: "var(--text-secondary)",
+              maxWidth: 620,
+              margin: "0 auto 16px",
+              fontSize: 13,
+            }}
+          >
+            FearlessEdge never substitutes synthetic demo matches in <strong>LIVE GRID DATA</strong>{" "}
+            mode. Import a real match <code>.jsonl</code> file or pull a series via your backend{" "}
+            <code>GRID_API_KEY</code> in the GRID API &amp; JSONL Hub, or switch to{" "}
+            <strong>DEMO / SYNTHETIC</strong> mode.
+          </p>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <button className="btn btn-primary" onClick={() => setActiveTab("grid")}>
+              <Database size={14} />
+              Open GRID API &amp; JSONL Hub
+            </button>
+            <button className="btn btn-gold" onClick={() => setDataMode("demo")}>
+              <FlaskConical size={14} />
+              Switch to Demo / Synthetic Mode
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {activeTab === "fearless" && simResult && (
+            <DraftWarRoom
+              simResult={simResult}
+              myTeamId={myTeamId}
+              mySide={mySide}
+              fearlessMode={fearlessMode}
+              currentGameNumber={currentGameNumber}
+              visiblePriorGames={visiblePriorGames}
+              currentBans={currentBans}
+              currentBluePicks={currentBluePicks}
+              currentRedPicks={currentRedPicks}
+              activeStep={activeStep}
+              stageNotice={stageNotice}
+              onExecuteStageAction={handleExecuteStageAction}
+              onTimeoutAction={handleTimeoutAction}
+              onUndoStage={handleUndoStage}
+              onClearStage={clearCurrentGameDraft}
+            />
+          )}
+
+          {activeTab === "dossier" && <ScoutingDossierView dossier={dossier} />}
+
+          {activeTab === "macro" && <MacroView myMacro={myMacro} oppMacro={oppMacro} />}
+        </>
       )}
-
-      {activeTab === "dossier" && <ScoutingDossierView dossier={dossier} />}
-
-      {activeTab === "macro" && <MacroView myMacro={myMacro} oppMacro={oppMacro} />}
 
       {activeTab === "grid" && (
         <GridHubView
+          dataMode={dataMode}
           seriesList={seriesList}
-          onDataUpdated={loadInitialData}
+          onDataUpdated={handleDataUpdated}
           onLoadSeriesIntoSimulator={handleLoadSeriesIntoSimulator}
         />
       )}
+
+      <footer className="disclaimer-footer">
+        FearlessEdge isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions
+        of Riot Games or anyone officially involved in producing or managing Riot Games properties.
+        Riot Games, and all associated properties are trademarks or registered trademarks of Riot
+        Games, Inc.
+      </footer>
     </div>
   );
 };

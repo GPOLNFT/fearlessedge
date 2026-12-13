@@ -1,7 +1,9 @@
 import {
+  DataMode,
   FearlessSimulationRequest,
   FearlessSimulationResponse,
   GridSeriesItem,
+  GridStatus,
   MacroFingerprintResponse,
   ParsedSeries,
   ScoutingDossierResponse,
@@ -31,19 +33,37 @@ export const api = {
       status: string;
       engine: string;
       version: string;
-      series_loaded: number;
-      teams_loaded: number;
-      grid_api_configured: boolean;
+      demo_series_loaded: number;
+      live_series_loaded: number;
+      demo_teams_loaded: number;
+      live_teams_loaded: number;
+      grid_api_key_configured: boolean;
+      grid_verified_connected: boolean;
+      grid_last_verified_at: string | null;
     }>(`${BASE}/health`),
 
-  listTeams: () => reqJson<TeamSummary[]>(`${BASE}/teams`),
+  gridStatus: () => reqJson<GridStatus>(`${BASE}/grid/status`),
 
-  listSeries: () => reqJson<ParsedSeries[]>(`${BASE}/series`),
-
-  getRawSeriesPreview: (seriesId: string) =>
-    reqJson<{ series_id: string; source_file?: string; lines: string[] }>(
-      `${BASE}/series/${encodeURIComponent(seriesId)}/raw`
+  verifyGrid: () =>
+    reqJson<{ connected: boolean; lol_title_id: string; verified_at: string }>(
+      `${BASE}/grid/verify`,
+      { method: "POST" }
     ),
+
+  listTeams: (dataMode: DataMode) =>
+    reqJson<TeamSummary[]>(`${BASE}/teams?data_mode=${encodeURIComponent(dataMode)}`),
+
+  listSeries: (dataMode: DataMode) =>
+    reqJson<ParsedSeries[]>(`${BASE}/series?data_mode=${encodeURIComponent(dataMode)}`),
+
+  getRawSeriesPreview: (seriesId: string, dataMode: DataMode) =>
+    reqJson<{
+      series_id: string;
+      data_mode: DataMode;
+      is_synthetic: boolean;
+      source_file?: string;
+      lines: string[];
+    }>(`${BASE}/series/${encodeURIComponent(seriesId)}/raw?data_mode=${encodeURIComponent(dataMode)}`),
 
   simulateFearless: (payload: FearlessSimulationRequest) =>
     reqJson<FearlessSimulationResponse>(`${BASE}/simulate/fearless`, {
@@ -59,8 +79,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getMacro: (teamId: string) =>
-    reqJson<MacroFingerprintResponse>(`${BASE}/macro/${encodeURIComponent(teamId)}`),
+  getMacro: (teamId: string, dataMode: DataMode) =>
+    reqJson<MacroFingerprintResponse>(
+      `${BASE}/macro/${encodeURIComponent(teamId)}?data_mode=${encodeURIComponent(dataMode)}`
+    ),
 
   uploadJsonl: async (file: File): Promise<ParsedSeries> => {
     const fd = new FormData();
@@ -71,25 +93,19 @@ export const api = {
     });
   },
 
-  searchGridSeries: (apiKey?: string) => {
-    const params = new URLSearchParams({ first: "12" });
-    if (apiKey?.trim()) params.set("api_key", apiKey.trim());
-    return reqJson<{ series: GridSeriesItem[] }>(`${BASE}/grid/series?${params.toString()}`);
-  },
+  searchGridSeries: () =>
+    reqJson<{ series: GridSeriesItem[] }>(`${BASE}/grid/series?first=12`),
 
-  fetchGridSeriesState: (seriesId: string, apiKey?: string) => {
-    const params = new URLSearchParams();
-    if (apiKey?.trim()) params.set("api_key", apiKey.trim());
-    return reqJson<{ series_state: Record<string, unknown> }>(
-      `${BASE}/grid/series-state/${encodeURIComponent(seriesId)}?${params.toString()}`
-    );
-  },
+  fetchGridSeriesState: (seriesId: string) =>
+    reqJson<{ series_state: Record<string, unknown> }>(
+      `${BASE}/grid/series-state/${encodeURIComponent(seriesId)}`
+    ),
 
-  importGridSeries: (seriesId: string, apiKey?: string) =>
+  importGridSeries: (seriesId: string) =>
     reqJson<ParsedSeries>(`${BASE}/grid/import`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ series_id: seriesId, api_key: apiKey || null }),
+      body: JSON.stringify({ series_id: seriesId }),
     }),
 
   exportReport: (payload: FearlessSimulationRequest) =>

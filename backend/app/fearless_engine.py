@@ -2,14 +2,23 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 from .champion_meta import analyze_comp, get_champ_meta
+from .draft_rules import (
+    COMPETITIVE_DRAFT_ORDER,
+    compute_fearless_locks,
+    normalize_champ_key,
+    validate_draft_state,
+)
 from .models import (
     BanRecommendation,
     ChampionPoolEntry,
     CompAnalysis,
+    ConfidenceLevel,
+    DataMode,
+    DataProvenance,
     DraftStepAdvice,
     DuoSynergy,
     FearlessSimulationRequest,
@@ -42,42 +51,29 @@ TEAM_REGIONS: Dict[str, str] = {
     "G2": "LEC",
 }
 
-# Official Riot 20-step competitive draft order
-COMPETITIVE_DRAFT_ORDER: List[Tuple[str, str, Side, str]] = [
-    ("Ban Phase 1", "BAN", "BLUE", "Blue Ban 1"),
-    ("Ban Phase 1", "BAN", "RED", "Red Ban 1"),
-    ("Ban Phase 1", "BAN", "BLUE", "Blue Ban 2"),
-    ("Ban Phase 1", "BAN", "RED", "Red Ban 2"),
-    ("Ban Phase 1", "BAN", "BLUE", "Blue Ban 3"),
-    ("Ban Phase 1", "BAN", "RED", "Red Ban 3"),
-    ("Pick Phase 1", "PICK", "BLUE", "Blue Pick 1"),
-    ("Pick Phase 1", "PICK", "RED", "Red Pick 1"),
-    ("Pick Phase 1", "PICK", "RED", "Red Pick 2"),
-    ("Pick Phase 1", "PICK", "BLUE", "Blue Pick 2"),
-    ("Pick Phase 1", "PICK", "BLUE", "Blue Pick 3"),
-    ("Pick Phase 1", "PICK", "RED", "Red Pick 3"),
-    ("Ban Phase 2", "BAN", "RED", "Red Ban 4"),
-    ("Ban Phase 2", "BAN", "BLUE", "Blue Ban 4"),
-    ("Ban Phase 2", "BAN", "RED", "Red Ban 5"),
-    ("Ban Phase 2", "BAN", "BLUE", "Blue Ban 5"),
-    ("Pick Phase 2", "PICK", "RED", "Red Pick 4"),
-    ("Pick Phase 2", "PICK", "BLUE", "Blue Pick 4"),
-    ("Pick Phase 2", "PICK", "BLUE", "Blue Pick 5"),
-    ("Pick Phase 2", "PICK", "RED", "Red Pick 5"),
-]
+
+class DraftRuleError(ValueError):
+    """Raised when a draft action or draft state violates LoL or Fearless rules."""
+
+
+class MissingDataError(LookupError):
+    """Raised when requested team/data is absent in the selected data mode."""
 
 
 class FearlessDataStore:
-    """In-memory index over parsed GRID JSONL series."""
+    """In-memory index over parsed GRID JSONL series for a specific data mode."""
 
-    def __init__(self) -> None:
+    def __init__(self, data_mode: DataMode) -> None:
+        self.data_mode: DataMode = data_mode
         self.series_by_id: Dict[str, ParsedSeries] = {}
         self.team_names: Dict[str, str] = {}
+        self.last_updated: str = datetime.now(timezone.utc).isoformat()
 
     def add_series(self, series: ParsedSeries) -> None:
         self.series_by_id[series.series_id] = series
         self.team_names[series.blue_team_id] = series.blue_team_name
         self.team_names[series.red_team_id] = series.red_team_name
+        self.last_updated = datetime.now(timezone.utc).isoformat()
 
     def list_series(self) -> List[ParsedSeries]:
         return sorted(
@@ -121,12 +117,13 @@ class FearlessDataStore:
                     series_played=len(team_series[tid]),
                     win_rate_pct=round((wins / games_played * 100.0) if games_played else 0.0, 1),
                     roster=roster,
+                    data_mode=self.data_mode,
+                    is_synthetic=(self.data_mode == "demo"),
                 )
             )
         return summaries
 
     def get_team_player_stats(self, team_id: str) -> List[Tuple[str, PlayerGameStat]]:
-        """Return (series_date, PlayerGameStat) tuples for the specified team."""
         rows: List[Tuple[str, PlayerGameStat]] = []
         for s in self.series_by_id.values():
             for ps in s.player_stats:
@@ -134,9 +131,60 @@ class FearlessDataStore:
                     rows.append((s.date, ps))
         return rows
 
+    def count_team_matches(self, team_id: str) -> Tuple[int, int]:
+        games = 0
+        series_ids: Set[str] = set()
+        for s in self.series_by_id.values():
+            for g in s.games:
+                if g.blue_team_id == team_id or g.red_team_id == team_id:
+                    games += 1
+                    series_ids.add(s.series_id)
+        return games, len(series_ids)
+
+
+def _confidence_from_games(games: int) -> ConfidenceLevel:
+    if games >= 8:
+        return "HIGH"
+    if games >= 4:
+        return "MEDIUM"
+    if games >= 2:
+        return "LOW"
+    return "INSUFFICIENT"
+
+
+def _build_provenance(
+    store: FearlessDataStore,
+    *,
+    matches_count: int,
+    series_count: int,
+    observations_count: int,
+    basis: str,
+    note: str = "",
+) -> DataProvenance:
+    is_demo = store.data_mode == "demo"
+    if is_demo:
+        source = "Synthetic Demo Dataset (GRID-compatible schema, non-real pro matches)"
+    else:
+        sources = sorted({s.data_source for s in store.series_by_id.values()})
+        source = ", ".join(sources[:3]) if sources else "Live GRID / Uploaded JSONL (No series loaded)"
+
+    conf = _confidence_from_games(matches_count)
+    return DataProvenance(
+        data_mode=store.data_mode,
+        is_synthetic=is_demo,
+        data_source=source,
+        matches_count=matches_count,
+        series_count=series_count,
+        observations_count=observations_count,
+        last_updated=store.last_updated,
+        basis=basis if matches_count > 0 else "insufficient_data",  # type: ignore[arg-type]
+        confidence_level=conf,
+        note=note,
+    )
+
 
 def _days_since(date_str: str, ref_date: Optional[date] = None) -> int:
-    ref = ref_date or date(2026, 12, 13)
+    ref = ref_date or date(2026, 12, 14)
     try:
         d = date.fromisoformat(date_str[:10])
         return max(0, (ref - d).days)
@@ -152,20 +200,16 @@ def _compute_comfort_score(
     most_recent_date: str,
 ) -> Tuple[float, float]:
     """
-    Pure statistical Bayesian-smoothed comfort & winrate calculation (0 AI credits).
-
-    Returns (smoothed_win_rate_pct, comfort_score_0_100).
+    Heuristic comfort & Bayesian-smoothed winrate calculation (0 AI credits).
+    Note: Comfort Score is a custom coaching heuristic, NOT a calibrated win probability.
     """
     alpha = 3.0
     prior_wr = 0.50
     smoothed_wr = (wins + alpha * prior_wr) / (games + alpha)
     wr_component = min(100.0, max(0.0, smoothed_wr * 100.0))
-
     volume_component = min(100.0, (math.log1p(games) / math.log1p(12)) * 100.0)
-
     age_days = _days_since(most_recent_date)
     recency_component = 100.0 * math.exp(-age_days / 110.0)
-
     kda_component = min(100.0, (avg_kda / 6.0) * 80.0 + max(-15.0, min(20.0, avg_gd15 / 50.0)))
     kda_component = max(0.0, kda_component)
 
@@ -181,7 +225,8 @@ def _compute_comfort_score(
 def _build_team_pools(
     store: FearlessDataStore,
     team_id: str,
-    locked_champions_for_team: Dict[str, LockedChampionInfo],
+    locked_games_for_team: Dict[str, int],
+    locked_side_lookup: Dict[str, Side],
     current_bans_set: Set[str],
     current_picks_set: Set[str],
 ) -> List[PlayerPoolSummary]:
@@ -212,7 +257,7 @@ def _build_team_pools(
             total_d = sum(st.deaths for _, st in stat_rows)
             total_a = sum(st.assists for _, st in stat_rows)
             avg_kda = (total_k + total_a) / max(1, total_d)
-            avg_gd15 = sum(st.gold_diff_at_15 for _, st in stat_rows) / games
+            avg_gd15 = sum(st.gold_diff_at_15 for _, st in stat_rows) / max(1, games)
             last_date = max(d for d, _ in stat_rows)
 
             smoothed_wr, comfort = _compute_comfort_score(
@@ -223,12 +268,13 @@ def _build_team_pools(
                 most_recent_date=last_date,
             )
 
-            lock_info = locked_champions_for_team.get(champ.lower())
-            is_banned = champ.lower() in current_bans_set
-            is_picked = champ.lower() in current_picks_set
+            ck = normalize_champ_key(champ)
+            locked_game = locked_games_for_team.get(ck)
+            is_banned = ck in current_bans_set
+            is_picked = ck in current_picks_set
 
             status: str = "AVAILABLE"
-            if lock_info is not None:
+            if locked_game is not None:
                 status = "LOCKED_FEARLESS"
             elif is_banned:
                 status = "BANNED"
@@ -245,15 +291,15 @@ def _build_team_pools(
                     blind_safe=bool(meta["blind_safe"]),
                     games=games,
                     wins=wins,
-                    raw_win_rate=round((wins / games) * 100.0, 1),
+                    raw_win_rate=round((wins / games) * 100.0, 1) if games else 0.0,
                     smoothed_win_rate=smoothed_wr,
                     avg_kda=round(avg_kda, 2),
                     avg_gold_diff_15=round(avg_gd15, 0),
                     comfort_score=comfort,
                     last_played_date=last_date,
-                    is_locked=lock_info is not None,
-                    locked_in_game=lock_info.game_number if lock_info else None,
-                    locked_by_side=lock_info.side if lock_info else None,
+                    is_locked=locked_game is not None,
+                    locked_in_game=locked_game,
+                    locked_by_side=locked_side_lookup.get(ck),
                     is_current_banned=is_banned,
                     is_current_picked=is_picked,
                     status=status,  # type: ignore[arg-type]
@@ -272,7 +318,10 @@ def _build_team_pools(
         survival_pct = round(
             (remaining_count / total_unique * 100.0) if total_unique else 0.0, 1
         )
-        if remaining_comfort <= 2 or remaining_count <= 2:
+        role_conf = _confidence_from_games(total_games_role)
+        if total_unique == 0:
+            risk = "INSUFFICIENT_DATA"
+        elif remaining_comfort <= 2 or remaining_count <= 2:
             risk = "CRITICAL"
         elif remaining_comfort <= 4 or survival_pct < 60.0:
             risk = "WARNING"
@@ -290,6 +339,7 @@ def _build_team_pools(
                 remaining_blind_safe=remaining_blind,
                 pool_survival_pct=survival_pct,
                 depletion_risk=risk,  # type: ignore[arg-type]
+                confidence=role_conf,
                 champions=entries,
             )
         )
@@ -302,7 +352,6 @@ def _mine_team_duos(
     team_id: str,
     unavailable_champs: Set[str],
 ) -> List[DuoSynergy]:
-    """Extract historical JGL+MID, BOT+SUP, and TOP+JGL duo pairings from GRID JSONL."""
     pair_specs: List[Tuple[str, Role, Role]] = [
         ("JGL+MID", "JGL", "MID"),
         ("BOT+SUP", "BOT", "SUP"),
@@ -340,7 +389,9 @@ def _mine_team_duos(
             continue
         wins = sum(1 for w in outcomes if w)
         wr = round((wins / games) * 100.0, 1)
-        avail = (ca.lower() not in unavailable_champs) and (cb.lower() not in unavailable_champs)
+        avail = (normalize_champ_key(ca) not in unavailable_champs) and (
+            normalize_champ_key(cb) not in unavailable_champs
+        )
         results.append(
             DuoSynergy(
                 pair_type=pair_label,
@@ -354,6 +405,7 @@ def _mine_team_duos(
                 wins=wins,
                 win_rate_pct=wr,
                 available_now=avail,
+                confidence=_confidence_from_games(games),
             )
         )
 
@@ -387,6 +439,11 @@ def _build_step_advice(
 
     if action == "BAN":
         if is_my_turn:
+            fallback = (
+                "Insufficient opponent match sample (<2 games per role); recommendations carry LOW confidence."
+                if all(r.confidence in ("LOW", "INSUFFICIENT") for r in ban_recs)
+                else None
+            )
             return DraftStepAdvice(
                 step_index=step_index,
                 phase=phase,
@@ -394,8 +451,9 @@ def _build_step_advice(
                 side=active_side,
                 label=f"{label} (Your Turn — Pinch Opponent)",
                 recommendations=ban_recs[:4],
+                fallback_note=fallback,
             )
-        # Opponent ban turn: anticipate what they will target from OUR pools
+
         threat_recs: List[BanRecommendation] = []
         for mp in my_pools:
             if mp.role in my_filled_roles:
@@ -404,10 +462,13 @@ def _build_step_advice(
             if not avail:
                 continue
             total_c = sum(c.comfort_score for c in avail) or 1.0
+            alts = [c.champion for c in avail[1:4]]
             for c in avail[:2]:
                 share = (c.comfort_score / total_c) * 100.0
+                conf = _confidence_from_games(c.games)
                 threat_recs.append(
                     BanRecommendation(
+                        action="BAN",
                         champion=c.champion,
                         ddragon=c.ddragon,
                         target_role=mp.role,
@@ -417,7 +478,13 @@ def _build_step_advice(
                         games_played=c.games,
                         comfort_share_removed_pct=round(share, 1),
                         pinch_score=round(c.comfort_score * 0.7 + share * 0.4, 1),
-                        reason=f"High ban threat against {mp.player_name} ({c.comfort_score:.0f} comfort, {c.games}G).",
+                        reason=f"Opponent likely targets {mp.player_name}'s {c.champion} ({share:.1f}% comfort share).",
+                        evidence_summary=f"{c.games}G · {c.wins}W-{c.games - c.wins}L ({c.raw_win_rate}% WR) · {c.avg_kda} KDA · last {c.last_played_date}",
+                        pool_impact=f"Would drop {mp.player_name}'s {mp.role} pool to {max(0, mp.remaining_champions - 1)} champions.",
+                        alternatives=alts,
+                        sample_size=c.games,
+                        confidence=conf,
+                        basis="heuristic",
                     )
                 )
         threat_recs.sort(key=lambda r: r.pinch_score, reverse=True)
@@ -428,6 +495,7 @@ def _build_step_advice(
             side=active_side,
             label=f"{label} (Predict Opponent Ban)",
             recommendations=threat_recs[:4],
+            fallback_note=None if threat_recs else "No historical picks found for your open roles in active dataset.",
         )
 
     # PICK turn
@@ -442,12 +510,14 @@ def _build_step_advice(
         if pool.role in filled_roles:
             continue
         avail = [c for c in pool.champions if c.status == "AVAILABLE"]
-        for c in avail[:3]:
+        if not avail:
+            continue
+        for idx, c in enumerate(avail[:3]):
             synergy_bonus = 0.0
             notes: List[str] = []
             if need_ap and c.damage_type == "AP":
                 synergy_bonus += 14.0
-                notes.append("fixes AP damage gap")
+                notes.append("addresses AP damage gap")
             if need_engage and "Engage" in c.traits:
                 synergy_bonus += 12.0
                 notes.append("adds hard Engage")
@@ -457,8 +527,10 @@ def _build_step_advice(
 
             score = round(c.comfort_score + synergy_bonus, 1)
             note_str = f" · {', '.join(notes)}" if notes else ""
+            alts = [alt.champion for alt in avail if alt.champion != c.champion][:3]
             pick_recs.append(
                 BanRecommendation(
+                    action="PICK",
                     champion=c.champion,
                     ddragon=c.ddragon,
                     target_role=pool.role,
@@ -468,7 +540,13 @@ def _build_step_advice(
                     games_played=c.games,
                     comfort_share_removed_pct=0.0,
                     pinch_score=score,
-                    reason=f"{pool.player_name} {pool.role} ({c.comfort_score:.0f} comfort, {c.smoothed_win_rate:.0f}% WR{note_str})",
+                    reason=f"Recommended {pool.role} pick for {pool.player_name}{note_str}.",
+                    evidence_summary=f"{c.games}G · {c.wins}W-{c.games - c.wins}L ({c.raw_win_rate}% raw WR) · {c.avg_kda} KDA · last {c.last_played_date}",
+                    pool_impact=f"Locks {c.champion} for remaining series games; preserves {max(0, pool.remaining_champions - 1)} alternatives.",
+                    alternatives=alts,
+                    sample_size=c.games,
+                    confidence=_confidence_from_games(c.games),
+                    basis="heuristic" if notes else "statistical",
                 )
             )
     pick_recs.sort(key=lambda r: r.pinch_score, reverse=True)
@@ -479,6 +557,9 @@ def _build_step_advice(
         side=active_side,
         label=f"{label} ({'Your Pick' if is_my_turn else 'Expected Opponent Pick'})",
         recommendations=pick_recs[:4],
+        fallback_note=None
+        if pick_recs
+        else "Insufficient historical pool data for open roles in current dataset.",
     )
 
 
@@ -487,14 +568,39 @@ def simulate_fearless_draft(
     req: FearlessSimulationRequest,
 ) -> FearlessSimulationResponse:
     """
-    Simulate Hard or Soft Fearless Draft rules across Bo3/Bo5 and compute
-    opponent champion pool depletion, comp balance, duo synergies, and optimal picks/bans.
+    Simulate Hard or Soft Fearless Draft rules across Bo3/Bo5, enforcing strict validation
+    and returning full provenance and explainable recommendations.
     """
-    locked_global: Dict[str, LockedChampionInfo] = {}
-    locked_by_team: Dict[str, Dict[str, LockedChampionInfo]] = defaultdict(dict)
-    all_locked_list: List[LockedChampionInfo] = []
+    if req.my_team_id not in store.team_names or req.opponent_team_id not in store.team_names:
+        raise MissingDataError(
+            f"Team data unavailable in '{store.data_mode.upper()}' mode. "
+            + (
+                "Import real GRID series or upload a .jsonl file first."
+                if store.data_mode == "live"
+                else "Select valid seeded teams."
+            )
+        )
 
-    for game in req.prior_games:
+    validation = validate_draft_state(
+        series_format=req.series_format,
+        fearless_mode=req.fearless_mode,
+        current_game_number=req.current_game_number,
+        my_team_id=req.my_team_id,
+        opponent_team_id=req.opponent_team_id,
+        my_side_current_game=req.my_side_current_game,
+        prior_games=req.prior_games,
+        current_bans=req.current_bans,
+        current_blue_picks=req.current_blue_picks,
+        current_red_picks=req.current_red_picks,
+    )
+    if not validation.valid:
+        raise DraftRuleError(validation.reason)
+
+    locked_global_games: Dict[str, LockedChampionInfo] = {}
+    all_locked_list: List[LockedChampionInfo] = []
+    locked_side_lookup: Dict[str, Side] = {}
+
+    for game in sorted(req.prior_games, key=lambda g: g.game_number):
         if game.game_number >= req.current_game_number:
             continue
         for side_label, tid, picks in (
@@ -502,32 +608,35 @@ def simulate_fearless_draft(
             ("RED", game.red_team_id, game.red_picks),
         ):
             for pick in picks:
-                key = pick.champion.strip().lower()
-                if not key:
+                ck = normalize_champ_key(pick.champion)
+                if not ck:
                     continue
-                info = LockedChampionInfo(
-                    champion=pick.champion,
-                    game_number=game.game_number,
-                    team_id=tid,
-                    side=side_label,  # type: ignore[arg-type]
-                    player_name=pick.player_name,
-                    role=pick.role,
-                )
-                if key not in locked_global:
-                    locked_global[key] = info
+                if ck not in locked_global_games:
+                    info = LockedChampionInfo(
+                        champion=pick.champion,
+                        game_number=game.game_number,
+                        team_id=tid,
+                        side=side_label,  # type: ignore[arg-type]
+                        player_name=pick.player_name,
+                        role=pick.role,
+                    )
+                    locked_global_games[ck] = info
                     all_locked_list.append(info)
-                locked_by_team[tid][key] = info
+                    locked_side_lookup[ck] = side_label  # type: ignore[assignment]
 
-    if req.fearless_mode == "hard":
-        opp_locks = locked_global
-        my_locks = locked_global
-    else:
-        opp_locks = locked_by_team[req.opponent_team_id]
-        my_locks = locked_by_team[req.my_team_id]
+    _, my_locked_games, opp_locked_games = compute_fearless_locks(
+        req.prior_games,
+        req.current_game_number,
+        req.fearless_mode,
+        req.my_team_id,
+        req.opponent_team_id,
+    )
 
-    current_bans_set = {b.strip().lower() for b in req.current_bans if b.strip()}
+    current_bans_set = {normalize_champ_key(b) for b in req.current_bans if b.strip()}
     current_picks_list = req.current_blue_picks + req.current_red_picks
-    current_picks_set = {p.champion.strip().lower() for p in current_picks_list if p.champion.strip()}
+    current_picks_set = {
+        normalize_champ_key(p.champion) for p in current_picks_list if p.champion.strip()
+    }
 
     opponent_side: Side = "RED" if req.my_side_current_game == "BLUE" else "BLUE"
     opp_current_picks = (
@@ -540,20 +649,32 @@ def simulate_fearless_draft(
     my_filled_roles = {p.role for p in my_current_picks if p.role}
 
     opponent_pools = _build_team_pools(
-        store, req.opponent_team_id, opp_locks, current_bans_set, current_picks_set
+        store,
+        req.opponent_team_id,
+        opp_locked_games,
+        locked_side_lookup,
+        current_bans_set,
+        current_picks_set,
     )
     my_pools = _build_team_pools(
-        store, req.my_team_id, my_locks, current_bans_set, current_picks_set
+        store,
+        req.my_team_id,
+        my_locked_games,
+        locked_side_lookup,
+        current_bans_set,
+        current_picks_set,
     )
 
     ban_recs: List[BanRecommendation] = []
-    my_available_by_champ: Dict[str, List[Tuple[Role, float]]] = defaultdict(list)
+    my_available_by_champ: Dict[str, List[Tuple[Role, float, int]]] = defaultdict(list)
     for mp in my_pools:
         if mp.role in my_filled_roles:
             continue
         for c in mp.champions:
             if c.status == "AVAILABLE":
-                my_available_by_champ[c.champion.lower()].append((mp.role, c.comfort_score))
+                my_available_by_champ[normalize_champ_key(c.champion)].append(
+                    (mp.role, c.comfort_score, c.games)
+                )
 
     pick_denial_recs: List[BanRecommendation] = []
 
@@ -577,17 +698,31 @@ def simulate_fearless_draft(
             pinch_score = round(
                 (entry.comfort_score * 0.6 + share_removed * 0.8) * pinch_multiplier, 1
             )
+            alts = [a.champion for a in avail if a.champion != entry.champion][:3]
+            conf = _confidence_from_games(entry.games)
+            evidence_str = (
+                f"{entry.games}G · {entry.wins}W-{entry.games - entry.wins}L "
+                f"({entry.raw_win_rate}% raw WR, {entry.smoothed_win_rate}% Bayesian WR) · {entry.avg_kda} KDA"
+            )
+            new_comfort_left = max(
+                0,
+                opp_pool.remaining_comfort_champions - (1 if entry.comfort_score >= 55.0 else 0),
+            )
+            pool_impact_str = (
+                f"Removes {share_removed:.1f}% of remaining {opp_pool.role} comfort; "
+                f"comfort picks drop {opp_pool.remaining_comfort_champions} -> {new_comfort_left}."
+            )
             reason = (
-                f"Removes {share_removed:.1f}% of {opp_pool.player_name}'s remaining {opp_pool.role} comfort "
-                f"({entry.games}G, {entry.smoothed_win_rate:.1f}% smoothed WR"
+                f"Targets {opp_pool.player_name}'s {opp_pool.role} pool ({entry.games}G, {entry.raw_win_rate}% WR)"
                 + (
-                    f"; only {opp_pool.remaining_comfort_champions} comfort picks left!"
+                    f" — forces off-comfort (only {opp_pool.remaining_comfort_champions} comfort picks left)."
                     if opp_pool.remaining_comfort_champions <= 3
-                    else ")"
+                    else "."
                 )
             )
             ban_recs.append(
                 BanRecommendation(
+                    action="BAN",
                     champion=entry.champion,
                     ddragon=entry.ddragon,
                     target_role=opp_pool.role,
@@ -598,29 +733,39 @@ def simulate_fearless_draft(
                     comfort_share_removed_pct=round(share_removed, 1),
                     pinch_score=pinch_score,
                     reason=reason,
+                    evidence_summary=evidence_str,
+                    pool_impact=pool_impact_str,
+                    alternatives=alts,
+                    sample_size=entry.games,
+                    confidence=conf,
+                    basis="heuristic",
                 )
             )
 
-            my_matches = my_available_by_champ.get(entry.champion.lower(), [])
+            my_matches = my_available_by_champ.get(normalize_champ_key(entry.champion), [])
             if my_matches:
-                best_my_role, my_comfort = max(my_matches, key=lambda x: x[1])
+                best_my_role, my_comfort, my_games = max(my_matches, key=lambda x: x[1])
                 if my_comfort >= 55.0:
                     denial_score = round(pinch_score * 0.65 + my_comfort * 0.45, 1)
                     pick_denial_recs.append(
                         BanRecommendation(
+                            action="PICK",
                             champion=entry.champion,
                             ddragon=entry.ddragon,
                             target_role=opp_pool.role,
                             target_player=opp_pool.player_name,
                             comfort_score=my_comfort,
                             smoothed_win_rate=entry.smoothed_win_rate,
-                            games_played=entry.games,
+                            games_played=my_games + entry.games,
                             comfort_share_removed_pct=round(share_removed, 1),
                             pinch_score=denial_score,
-                            reason=(
-                                f"Flex/Deny for {best_my_role} ({my_comfort:.0f} comfort) while stripping "
-                                f"{share_removed:.1f}% of {opp_pool.player_name}'s {opp_pool.role} pool."
-                            ),
+                            reason=f"Dual-value Flex/Deny for your {best_my_role} while stripping {opp_pool.player_name}.",
+                            evidence_summary=f"Yours: {my_games}G ({my_comfort:.0f} comfort) · Opp: {entry.games}G ({entry.raw_win_rate}% WR)",
+                            pool_impact=pool_impact_str,
+                            alternatives=alts,
+                            sample_size=min(my_games, entry.games),
+                            confidence=_confidence_from_games(min(my_games, entry.games)),
+                            basis="heuristic",
                         )
                     )
 
@@ -629,10 +774,15 @@ def simulate_fearless_draft(
 
     alerts: List[str] = []
     for p in opponent_pools:
+        if p.depletion_risk == "INSUFFICIENT_DATA":
+            alerts.append(
+                f"INSUFFICIENT DATA [{p.role} - {p.player_name}]: No historical match observations in active dataset."
+            )
+            continue
         if p.depletion_risk == "CRITICAL":
             alerts.append(
                 f"CRITICAL PINCH [{p.role} - {p.player_name}]: Only {p.remaining_comfort_champions} comfort "
-                f"champions left ({p.remaining_champions}/{p.total_unique_champions} total). 1-2 bans force off-comfort!"
+                f"champions left ({p.remaining_champions}/{p.total_unique_champions} total). 1-2 bans force off-comfort."
             )
         elif p.depletion_risk == "WARNING":
             alerts.append(
@@ -640,17 +790,16 @@ def simulate_fearless_draft(
                 f"({p.remaining_comfort_champions} comfort picks)."
             )
 
-        # Remaining damage-profile vulnerability check
         avail = [c for c in p.champions if c.status == "AVAILABLE"]
-        if p.role in ("MID", "TOP") and len(avail) >= 1 and len(avail) <= 4:
+        if p.role in ("MID", "TOP") and 1 <= len(avail) <= 4:
             ap_left = sum(1 for c in avail if c.damage_type == "AP")
             if ap_left == 0:
                 alerts.append(
-                    f"DAMAGE SKEW [{p.role} - {p.player_name}]: 0 AP champions left in pool — enemy comp forced AD!"
+                    f"DAMAGE SKEW [{p.role} - {p.player_name}]: 0 AP champions left in observed pool — enemy comp skews AD."
                 )
         if p.remaining_blind_safe <= 1 and p.total_unique_champions >= 3:
             alerts.append(
-                f"BLIND-PICK TRAP [{p.role} - {p.player_name}]: Only {p.remaining_blind_safe} blind-safe pick remaining!"
+                f"BLIND-PICK TRAP [{p.role} - {p.player_name}]: Only {p.remaining_blind_safe} blind-safe pick remaining."
             )
 
     blue_comp_dict = analyze_comp([p.champion for p in req.current_blue_picks])
@@ -658,8 +807,8 @@ def simulate_fearless_draft(
     blue_comp = CompAnalysis(**blue_comp_dict)  # type: ignore[arg-type]
     red_comp = CompAnalysis(**red_comp_dict)  # type: ignore[arg-type]
 
-    opp_unavailable = set(opp_locks.keys()) | current_bans_set | current_picks_set
-    my_unavailable = set(my_locks.keys()) | current_bans_set | current_picks_set
+    opp_unavailable = set(opp_locked_games.keys()) | current_bans_set | current_picks_set
+    my_unavailable = set(my_locked_games.keys()) | current_bans_set | current_picks_set
     opponent_duos = _mine_team_duos(store, req.opponent_team_id, opp_unavailable)
     my_duos = _mine_team_duos(store, req.my_team_id, my_unavailable)
 
@@ -675,7 +824,25 @@ def simulate_fearless_draft(
         opp_comp=red_comp if req.my_side_current_game == "BLUE" else blue_comp,
     )
 
+    opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
+    my_games, my_series = store.count_team_matches(req.my_team_id)
+    total_obs = sum(p.total_games_analyzed for p in opponent_pools) + sum(
+        p.total_games_analyzed for p in my_pools
+    )
+    provenance = _build_provenance(
+        store,
+        matches_count=min(opp_games, my_games),
+        series_count=max(opp_series, my_series),
+        observations_count=total_obs,
+        basis="heuristic",
+        note=(
+            "Comfort & Pinch scores are heuristic indices derived from observed match history, "
+            "NOT calibrated win probabilities."
+        ),
+    )
+
     return FearlessSimulationResponse(
+        provenance=provenance,
         my_team_id=req.my_team_id,
         my_team_name=store.team_names.get(req.my_team_id, req.my_team_id),
         opponent_team_id=req.opponent_team_id,
@@ -684,7 +851,7 @@ def simulate_fearless_draft(
         fearless_mode=req.fearless_mode,
         current_game_number=req.current_game_number,
         locked_champions=all_locked_list,
-        opponent_locked_count=len(opp_locks),
+        opponent_locked_count=len(opp_locked_games),
         total_locked_count=len(all_locked_list),
         opponent_pools=opponent_pools,
         my_pools=my_pools,
@@ -704,8 +871,12 @@ def compute_macro_fingerprint(
     team_id: str,
 ) -> MacroFingerprintResponse:
     """
-    Pure statistical Early-Game Macro Fingerprint extracted directly from GRID JSONL events.
+    Compute Early-Game Macro Fingerprint with explicit separation of observed metrics
+    versus heuristic indices, zero-division safety, and insufficient-sample guards.
     """
+    if team_id not in store.team_names:
+        raise MissingDataError(f"Team '{team_id}' not found in '{store.data_mode.upper()}' dataset.")
+
     games_analyzed = 0
     series_ids: Set[str] = set()
     wins = 0
@@ -713,16 +884,20 @@ def compute_macro_fingerprint(
     blue_wins = 0
     red_games = 0
     red_wins = 0
-    total_duration = 0
+    durations: List[int] = []
 
+    fb_games_observed = 0
     fb_count = 0
     fb_times: List[float] = []
+    drag_games_observed = 0
     first_dragon_count = 0
     first_dragon_times: List[float] = []
+    grub_games_observed = 0
     first_voidgrub_count = 0
     first_voidgrub_times: List[float] = []
     voidgrub_first_over_dragon = 0
     both_contested_games = 0
+    tower_games_observed = 0
     first_tower_count = 0
     first_tower_times: List[float] = []
 
@@ -741,6 +916,7 @@ def compute_macro_fingerprint(
     lane_tower: Dict[str, int] = defaultdict(int)
     lane_gd15: Dict[str, List[int]] = defaultdict(list)
     heatmap_points: List[HeatmapPoint] = []
+    observations = 0
 
     for s in store.series_by_id.values():
         events_by_game: Dict[int, List[MacroEvent]] = defaultdict(list)
@@ -750,7 +926,8 @@ def compute_macro_fingerprint(
         for ps in s.player_stats:
             if ps.team_id == team_id:
                 lane_key = "BOT" if ps.role in ("BOT", "SUP") else ps.role
-                lane_gd15[lane_key].append(ps.gold_diff_at_15)
+                if ps.gold_diff_at_15 != 0:
+                    lane_gd15[lane_key].append(ps.gold_diff_at_15)
 
         for g in s.games:
             if g.blue_team_id != team_id and g.red_team_id != team_id:
@@ -769,12 +946,15 @@ def compute_macro_fingerprint(
                 red_games += 1
                 if won:
                     red_wins += 1
-            total_duration += g.duration_seconds or 1850
+            if g.duration_seconds and g.duration_seconds > 0:
+                durations.append(g.duration_seconds)
 
             gevs = sorted(events_by_game.get(g.game_number, []), key=lambda e: e.timestamp_sec)
+            observations += len(gevs)
 
             fbs = [e for e in gevs if e.event_type == "first_blood"]
             if fbs:
+                fb_games_observed += 1
                 fb = fbs[0]
                 if fb.team_id == team_id:
                     fb_count += 1
@@ -787,13 +967,17 @@ def compute_macro_fingerprint(
             grubs = [e for e in gevs if e.event_type == "voidgrub"]
             towers = [e for e in gevs if e.event_type == "tower"]
 
-            if drags and drags[0].team_id == team_id:
-                first_dragon_count += 1
-                first_dragon_times.append(drags[0].timestamp_sec)
+            if drags:
+                drag_games_observed += 1
+                if drags[0].team_id == team_id:
+                    first_dragon_count += 1
+                    first_dragon_times.append(drags[0].timestamp_sec)
 
-            if grubs and grubs[0].team_id == team_id:
-                first_voidgrub_count += 1
-                first_voidgrub_times.append(grubs[0].timestamp_sec)
+            if grubs:
+                grub_games_observed += 1
+                if grubs[0].team_id == team_id:
+                    first_voidgrub_count += 1
+                    first_voidgrub_times.append(grubs[0].timestamp_sec)
 
             team_drags = [e for e in drags if e.team_id == team_id]
             team_grubs = [e for e in grubs if e.team_id == team_id]
@@ -804,12 +988,14 @@ def compute_macro_fingerprint(
                 if first_team_grub < first_team_drag:
                     voidgrub_first_over_dragon += 1
 
-            if towers and towers[0].team_id == team_id:
-                first_tower_count += 1
-                first_tower_times.append(towers[0].timestamp_sec)
-                tlane = towers[0].lane or "BOT"
-                if tlane in ("TOP", "JGL", "MID", "BOT"):
-                    lane_tower[tlane] += 1
+            if towers:
+                tower_games_observed += 1
+                if towers[0].team_id == team_id:
+                    first_tower_count += 1
+                    first_tower_times.append(towers[0].timestamp_sec)
+                    tlane = towers[0].lane or "BOT"
+                    if tlane in ("TOP", "JGL", "MID", "BOT"):
+                        lane_tower[tlane] += 1
 
             for ev in gevs:
                 wname = next(
@@ -846,76 +1032,120 @@ def compute_macro_fingerprint(
                                 )
                             )
 
-    denom = max(1, games_analyzed)
-    total_team_kills = max(1, sum(win_kills.values()))
-    total_lane_kills = max(1, sum(lane_kills.values()))
+    sample_sufficient = games_analyzed >= 3
+    total_team_kills = sum(win_kills.values())
+    total_lane_kills = sum(lane_kills.values())
 
     time_window_stats = [
         TimeWindowStat(
             window=w[0],
-            avg_kills=round(win_kills[w[0]] / denom, 2),
-            avg_deaths=round(win_deaths[w[0]] / denom, 2),
-            kill_share_pct=round((win_kills[w[0]] / total_team_kills) * 100.0, 1),
-            objective_count=round(win_objs[w[0]] / denom, 2),
+            avg_kills=round(win_kills[w[0]] / games_analyzed, 2) if games_analyzed else 0.0,
+            avg_deaths=round(win_deaths[w[0]] / games_analyzed, 2) if games_analyzed else 0.0,
+            kill_share_pct=round((win_kills[w[0]] / total_team_kills) * 100.0, 1)
+            if total_team_kills
+            else 0.0,
+            objective_count=round(win_objs[w[0]] / games_analyzed, 2) if games_analyzed else 0.0,
         )
         for w in windows
     ]
 
     lane_stats: List[LanePressureStat] = []
     for lane in ("TOP", "JGL", "MID", "BOT"):
-        kp_pct = (lane_kills[lane] / total_lane_kills) * 100.0
-        fb_pct = (lane_fb[lane] / max(1, fb_count)) * 100.0
-        tw_pct = (lane_tower[lane] / max(1, first_tower_count)) * 100.0
-        gd15 = sum(lane_gd15[lane]) / max(1, len(lane_gd15[lane]))
-        pressure_idx = round(
-            min(99.0, max(15.0, kp_pct * 0.8 + fb_pct * 0.4 + tw_pct * 0.3 + max(-10.0, min(25.0, gd15 / 35.0)))),
-            1,
-        )
+        kp_pct = (lane_kills[lane] / total_lane_kills) * 100.0 if total_lane_kills else 0.0
+        fb_pct = (lane_fb[lane] / fb_count) * 100.0 if fb_count else 0.0
+        tw_pct = (lane_tower[lane] / first_tower_count) * 100.0 if first_tower_count else 0.0
+        gd_vals = lane_gd15[lane]
+        gd15 = round(sum(gd_vals) / len(gd_vals), 0) if gd_vals else None
+
+        if sample_sufficient and (total_lane_kills > 0 or gd15 is not None):
+            gd_term = max(-10.0, min(25.0, (gd15 or 0.0) / 35.0))
+            pressure_idx = round(min(99.0, max(15.0, kp_pct * 0.8 + fb_pct * 0.4 + tw_pct * 0.3 + gd_term)), 1)
+        else:
+            pressure_idx = None
+
         lane_stats.append(
             LanePressureStat(
                 lane=lane,  # type: ignore[arg-type]
                 early_kill_participation_pct=round(kp_pct, 1),
                 first_blood_share_pct=round(fb_pct, 1),
                 first_tower_share_pct=round(tw_pct, 1),
-                avg_gold_diff_15=round(gd15, 0),
+                avg_gold_diff_15=gd15,
                 pressure_index=pressure_idx,
             )
         )
 
-    early_kills_per_game = (win_kills["0-5m"] + win_kills["5-10m"] + win_kills["10-15m"]) / denom
-    fb_rate = (fb_count / denom) * 100.0
-    early_aggression = round(
-        min(99.0, max(20.0, fb_rate * 0.45 + early_kills_per_game * 7.5 + (voidgrub_first_over_dragon / max(1, both_contested_games)) * 20.0)),
-        1,
+    fb_rate = round((fb_count / fb_games_observed) * 100.0, 1) if fb_games_observed else None
+    early_kills_per_game = (
+        (win_kills["0-5m"] + win_kills["5-10m"] + win_kills["10-15m"]) / games_analyzed
+        if games_analyzed
+        else 0.0
+    )
+    if sample_sufficient and fb_rate is not None:
+        grub_ratio = (voidgrub_first_over_dragon / both_contested_games) if both_contested_games else 0.0
+        early_aggression: Optional[float] = round(
+            min(99.0, max(20.0, fb_rate * 0.45 + early_kills_per_game * 7.5 + grub_ratio * 20.0)),
+            1,
+        )
+    else:
+        early_aggression = None
+
+    provenance = _build_provenance(
+        store,
+        matches_count=games_analyzed,
+        series_count=len(series_ids),
+        observations_count=observations,
+        basis="observed" if sample_sufficient else "insufficient_data",
+        note=(
+            "Observed rates and timestamps come directly from JSONL events. "
+            "Early Aggression Index and Pressure Index are heuristic composite scores."
+            if sample_sufficient
+            else f"Insufficient sample ({games_analyzed}G < 3G minimum). Heuristic indices suppressed."
+        ),
     )
 
     return MacroFingerprintResponse(
+        provenance=provenance,
         team_id=team_id,
         team_name=store.team_names.get(team_id, team_id),
         games_analyzed=games_analyzed,
         series_analyzed=len(series_ids),
-        win_rate_pct=round((wins / denom) * 100.0, 1),
-        blue_win_rate_pct=round((blue_wins / max(1, blue_games)) * 100.0, 1),
-        red_win_rate_pct=round((red_wins / max(1, red_games)) * 100.0, 1),
-        first_blood_rate_pct=round(fb_rate, 1),
+        sample_sufficient=sample_sufficient,
+        win_rate_pct=round((wins / games_analyzed) * 100.0, 1) if games_analyzed else None,
+        blue_win_rate_pct=round((blue_wins / blue_games) * 100.0, 1) if blue_games else None,
+        red_win_rate_pct=round((red_wins / red_games) * 100.0, 1) if red_games else None,
+        first_blood_rate_pct=fb_rate,
         avg_first_blood_sec=round(sum(fb_times) / len(fb_times), 1) if fb_times else None,
-        first_dragon_rate_pct=round((first_dragon_count / denom) * 100.0, 1),
+        first_dragon_rate_pct=round((first_dragon_count / drag_games_observed) * 100.0, 1)
+        if drag_games_observed
+        else None,
         avg_first_dragon_sec=round(sum(first_dragon_times) / len(first_dragon_times), 1)
         if first_dragon_times
         else None,
-        first_voidgrub_rate_pct=round((first_voidgrub_count / denom) * 100.0, 1),
+        first_voidgrub_rate_pct=round((first_voidgrub_count / grub_games_observed) * 100.0, 1)
+        if grub_games_observed
+        else None,
         avg_first_voidgrub_sec=round(sum(first_voidgrub_times) / len(first_voidgrub_times), 1)
         if first_voidgrub_times
         else None,
         voidgrub_over_dragon_priority_pct=round(
-            (voidgrub_first_over_dragon / max(1, both_contested_games)) * 100.0, 1
-        ),
-        first_tower_rate_pct=round((first_tower_count / denom) * 100.0, 1),
+            (voidgrub_first_over_dragon / both_contested_games) * 100.0, 1
+        )
+        if both_contested_games
+        else None,
+        first_tower_rate_pct=round((first_tower_count / tower_games_observed) * 100.0, 1)
+        if tower_games_observed
+        else None,
         avg_first_tower_sec=round(sum(first_tower_times) / len(first_tower_times), 1)
         if first_tower_times
         else None,
-        avg_game_duration_sec=round(total_duration / denom, 0),
+        avg_game_duration_sec=round(sum(durations) / len(durations), 0) if durations else None,
         early_aggression_index=early_aggression,
+        calculation_notes={
+            "first_blood_rate_pct": "Observed: team First Blood count / games with FB event.",
+            "voidgrub_over_dragon_priority_pct": "Observed: games team took Voidgrub before Dragon / contested objective games.",
+            "early_aggression_index": "Heuristic (0-99): weighted blend of FB%, 0-15m kills/game, and Voidgrub priority (suppressed when <3 games).",
+            "pressure_index": "Heuristic (15-99): weighted blend of lane kill share, FB share, first tower share, and GD@15 (suppressed when <3 games).",
+        },
         time_windows=time_window_stats,
         lane_pressure=lane_stats,
         early_heatmap_points=heatmap_points[:80],
@@ -927,70 +1157,97 @@ def generate_scouting_dossier(
     req: FearlessSimulationRequest,
 ) -> ScoutingDossierResponse:
     """
-    Generate a coach-ready Automated Scouting Dossier & Game 1->5 Pool Collapse Forecast
-    with zero AI credits (pure statistical synthesis).
+    Generate an automated Coach Scouting Dossier & Game 1->N Pool Collapse Forecast
+    with transparent assumptions and explicit separation between observed games and projections.
     """
     sim = simulate_fearless_draft(store, req)
     opp_macro = compute_macro_fingerprint(store, req.opponent_team_id)
     my_macro = compute_macro_fingerprint(store, req.my_team_id)
 
     max_games = 3 if req.series_format == "Bo3" else 5
-    # Project Game 1..N pool collapse deterministically:
-    # Use actual prior games where available, then simulate opponent picking their top comfort
-    # (+1 cross-team contested pick in Hard Fearless) for future games.
-    base_pools = _build_team_pools(store, req.opponent_team_id, {}, set(), set())
+    base_pools = _build_team_pools(store, req.opponent_team_id, {}, {}, set(), set())
+    my_base_pools = _build_team_pools(store, req.my_team_id, {}, {}, set(), set())
+    my_top_by_role = {p.role: [c.champion for c in p.champions] for p in my_base_pools}
+
     collapse_curves: List[RoleCollapseCurve] = []
 
+    # Build deterministic replay of prior games up to current_game_number, then transparent projections
     for bp in base_pools:
         points: List[RoleCollapsePoint] = []
         avail_champs = list(bp.champions)
-        prior_locked_names: Set[str] = {
-            lc.champion.lower() for lc in sim.locked_champions
-        }
-        consumed = 0
+        baseline_comfort = sum(1 for c in avail_champs if c.comfort_score >= 55.0)
+        locked_so_far: Set[str] = set()
+
         for gnum in range(1, max_games + 1):
-            if gnum <= req.current_game_number:
-                # Use exact locked count up to current game
-                rem_list = [
-                    c
-                    for c in avail_champs
-                    if (c.champion.lower() not in prior_locked_names or gnum == 1)
-                ]
-                if gnum == req.current_game_number:
-                    sim_pool = next(p for p in sim.opponent_pools if p.role == bp.role)
-                    rem_total = sim_pool.remaining_champions
-                    rem_comfort = sim_pool.remaining_comfort_champions
-                    surv = sim_pool.pool_survival_pct
-                    risk = sim_pool.depletion_risk
-                else:
-                    # Game 1 baseline or interpolated prior game
-                    step_drop = (gnum - 1) * (1.4 if req.fearless_mode == "hard" else 1.0)
-                    rem_total = max(0, bp.total_unique_champions - int(round(step_drop)))
-                    rem_comfort = max(
-                        0,
-                        sum(1 for c in avail_champs if c.comfort_score >= 55.0)
-                        - int(round(step_drop)),
-                    )
-                    surv = round((rem_total / max(1, bp.total_unique_champions)) * 100.0, 1)
-                    risk = "CRITICAL" if rem_comfort <= 2 else ("WARNING" if rem_comfort <= 4 or surv < 60 else "HEALTHY")
-                consumed = bp.total_unique_champions - rem_total
-            else:
-                # Project 1.4 champs depleted per extra game in Hard Fearless, 1.0 in Soft
-                consumed += 2 if (req.fearless_mode == "hard" and gnum % 2 == 0) else 1
-                rem_total = max(0, bp.total_unique_champions - consumed)
-                rem_comfort = max(
-                    0,
-                    sum(1 for c in avail_champs if c.comfort_score >= 55.0) - consumed,
+            assumed_picks: List[str] = []
+            if gnum < req.current_game_number:
+                # Use actual prior game picks if supplied
+                matching_game = next(
+                    (g for g in req.prior_games if g.game_number == gnum), None
                 )
-                surv = round((rem_total / max(1, bp.total_unique_champions)) * 100.0, 1)
-                risk = "CRITICAL" if rem_comfort <= 2 else ("WARNING" if rem_comfort <= 4 or surv < 60 else "HEALTHY")
+                if matching_game:
+                    for p in matching_game.blue_picks + matching_game.red_picks:
+                        if req.fearless_mode == "hard" or (
+                            (p.side == "BLUE" and matching_game.blue_team_id == req.opponent_team_id)
+                            or (p.side == "RED" and matching_game.red_team_id == req.opponent_team_id)
+                        ):
+                            locked_so_far.add(normalize_champ_key(p.champion))
+                is_proj = False
+            elif gnum == req.current_game_number:
+                sim_pool = next(p for p in sim.opponent_pools if p.role == bp.role)
+                locked_so_far = {
+                    normalize_champ_key(c.champion)
+                    for c in sim_pool.champions
+                    if c.status == "LOCKED_FEARLESS"
+                }
+                is_proj = False
+            else:
+                # Transparent future projection: assume opponent picks highest remaining comfort champ
+                # and under Hard Fearless, my team picks highest remaining non-locked champ for same role.
+                is_proj = True
+                opp_candidate = next(
+                    (c.champion for c in avail_champs if normalize_champ_key(c.champion) not in locked_so_far),
+                    None,
+                )
+                if opp_candidate:
+                    locked_so_far.add(normalize_champ_key(opp_candidate))
+                    assumed_picks.append(f"{opp_macro.team_id}: {opp_candidate}")
+                if req.fearless_mode == "hard":
+                    my_candidate = next(
+                        (
+                            ch
+                            for ch in my_top_by_role.get(bp.role, [])
+                            if normalize_champ_key(ch) not in locked_so_far
+                        ),
+                        None,
+                    )
+                    if my_candidate:
+                        locked_so_far.add(normalize_champ_key(my_candidate))
+                        assumed_picks.append(f"{my_macro.team_id}: {my_candidate}")
+
+            rem_entries = [
+                c for c in avail_champs if normalize_champ_key(c.champion) not in locked_so_far
+            ]
+            rem_total = len(rem_entries)
+            rem_comfort = sum(1 for c in rem_entries if c.comfort_score >= 55.0)
+            surv = round((rem_total / max(1, bp.total_unique_champions)) * 100.0, 1) if bp.total_unique_champions else 0.0
+            if bp.total_unique_champions == 0:
+                risk = "INSUFFICIENT_DATA"
+            elif rem_comfort <= 2 or rem_total <= 2:
+                risk = "CRITICAL"
+            elif rem_comfort <= 4 or surv < 60.0:
+                risk = "WARNING"
+            else:
+                risk = "HEALTHY"
 
             points.append(
                 RoleCollapsePoint(
                     game_number=gnum,
+                    is_projection=is_proj,
                     remaining_comfort=rem_comfort,
                     remaining_total=rem_total,
                     survival_pct=surv,
+                    assumed_picks=assumed_picks,
                     risk=risk,  # type: ignore[arg-type]
                 )
             )
@@ -999,83 +1256,113 @@ def generate_scouting_dossier(
             RoleCollapseCurve(
                 role=bp.role,
                 player_name=bp.player_name,
-                baseline_comfort=sum(1 for c in avail_champs if c.comfort_score >= 55.0),
+                baseline_comfort=baseline_comfort,
                 baseline_total=bp.total_unique_champions,
+                historical_evidence_games=bp.total_games_analyzed,
                 points=points,
             )
         )
 
-    # Side selection recommendation
-    blue_edge = my_macro.blue_win_rate_pct - my_macro.red_win_rate_pct
-    opp_blind_shortage = [p for p in sim.opponent_pools if p.remaining_blind_safe <= 1]
-    if blue_edge >= 4.0 or len(opp_blind_shortage) >= 2:
-        rec_side: Side = "BLUE"
+    assumptions = [
+        f"Fearless Mode: {req.fearless_mode.upper()} Fearless ({'both teams lock picked champions' if req.fearless_mode == 'hard' else 'each team locks only its own prior picks'}).",
+        f"Observed baseline: Games 1–{req.current_game_number} reflect supplied prior drafts and {opp_macro.games_analyzed} historical matches.",
+        f"Projected games (G{min(max_games, req.current_game_number + 1)}–G{max_games}): assume opponent selects their highest-comfort remaining champion per role"
+        + (" and your team denies/picks its top remaining champion in Hard Fearless." if req.fearless_mode == "hard" else "."),
+        "Forecasts do not model stage bans, flex swaps, or patch shifts — treat projected games as directional stress tests.",
+    ]
+
+    if not my_macro.sample_sufficient or not opp_macro.sample_sufficient:
+        rec_side: Optional[Side] = None
         side_reason = (
-            f"Choose BLUE side: {my_macro.team_name} holds {my_macro.blue_win_rate_pct}% Blue WR vs "
-            f"{my_macro.red_win_rate_pct}% Red WR, and first-pick pressure punishes {opp_macro.team_name}'s limited blind-safe options."
+            f"Insufficient sample for confident side recommendation "
+            f"({my_macro.team_id}: {my_macro.games_analyzed}G, {opp_macro.team_id}: {opp_macro.games_analyzed}G; minimum 3G required)."
         )
     else:
-        rec_side = "RED"
-        side_reason = (
-            f"Choose RED side: {my_macro.team_name} performs well on Red ({my_macro.red_win_rate_pct}% WR) "
-            f"and gains R5 counterpick leverage against depleted {opp_macro.team_name} solo lanes."
-        )
+        my_blue = my_macro.blue_win_rate_pct or 0.0
+        my_red = my_macro.red_win_rate_pct or 0.0
+        opp_blind_shortage = [p for p in sim.opponent_pools if p.remaining_blind_safe <= 1]
+        if (my_blue - my_red) >= 4.0 or len(opp_blind_shortage) >= 2:
+            rec_side = "BLUE"
+            side_reason = (
+                f"Observed BLUE WR {my_blue}% vs RED WR {my_red}% ({my_macro.games_analyzed}G); "
+                f"first-pick pressure stresses {opp_macro.team_name}'s {len(opp_blind_shortage)} blind-constrained role(s)."
+            )
+        else:
+            rec_side = "RED"
+            side_reason = (
+                f"Observed RED WR {my_red}% vs BLUE WR {my_blue}% ({my_macro.games_analyzed}G); "
+                f"R5 counterpick maximizes leverage against {opp_macro.team_name}."
+            )
 
-    # Weakest opponent role
     weakest_role = min(
         sim.opponent_pools, key=lambda p: (p.remaining_comfort_champions, p.pool_survival_pct)
     )
-    top_lane = max(opp_macro.lane_pressure, key=lambda l: l.pressure_index)
-
     verdict = (
-        f"Entering Game {req.current_game_number} ({req.fearless_mode.upper()} Fearless), "
-        f"{opp_macro.team_name}'s primary fracture point is {weakest_role.role} ({weakest_role.player_name}: "
-        f"{weakest_role.remaining_comfort_champions} comfort picks left). Target bans should focus on "
-        f"{', '.join(b.champion for b in sim.ban_recommendations[:3])} while contesting early {top_lane.lane} pressure."
+        f"Entering Game {req.current_game_number} ({req.fearless_mode.upper()} Fearless, {sim.provenance.confidence_level} confidence over "
+        f"{opp_macro.games_analyzed}G), {opp_macro.team_name}'s tightest observed pool is {weakest_role.role} ({weakest_role.player_name}: "
+        f"{weakest_role.remaining_comfort_champions} comfort / {weakest_role.remaining_champions} total remaining)."
     )
 
-    macro_bullets = [
-        f"First Blood Threat: {opp_macro.team_name} secures FB in {opp_macro.first_blood_rate_pct}% of games (avg {int(opp_macro.avg_first_blood_sec or 240)}s), heavily favoring {top_lane.lane} ({top_lane.first_blood_share_pct}% FB share).",
-        f"Objective Split: {opp_macro.team_name} prioritizes Voidgrubs over First Dragon {opp_macro.voidgrub_over_dragon_priority_pct}% of the time — mirror top-river vision at 5:45 or trade cross-map Dragon.",
-        f"Strongest Lane: {top_lane.lane} (Pressure Index {top_lane.pressure_index}, GD@15 {top_lane.avg_gold_diff_15:+.0f}g).",
-        f"Side Winrate Split: {opp_macro.team_name} wins {opp_macro.blue_win_rate_pct}% on Blue vs {opp_macro.red_win_rate_pct}% on Red.",
-    ]
+    macro_bullets: List[str] = []
+    if not opp_macro.sample_sufficient:
+        macro_bullets.append(
+            f"Insufficient macro sample for {opp_macro.team_name} ({opp_macro.games_analyzed}G < 3G minimum). Collect additional GRID series before relying on macro tendencies."
+        )
+    else:
+        top_lane = max(opp_macro.lane_pressure, key=lambda l: l.pressure_index or 0.0)
+        if opp_macro.first_blood_rate_pct is not None:
+            fb_sec = f"{int(opp_macro.avg_first_blood_sec)}s" if opp_macro.avg_first_blood_sec else "N/A"
+            macro_bullets.append(
+                f"Observed First Blood: {opp_macro.first_blood_rate_pct}% ({opp_macro.games_analyzed}G, avg {fb_sec}), highest share in {top_lane.lane} ({top_lane.first_blood_share_pct}%)."
+            )
+        if opp_macro.voidgrub_over_dragon_priority_pct is not None:
+            macro_bullets.append(
+                f"Observed Objective Priority: Voidgrubs before First Dragon in {opp_macro.voidgrub_over_dragon_priority_pct}% of contested games."
+            )
+        if top_lane.pressure_index is not None:
+            gd_str = f"{top_lane.avg_gold_diff_15:+.0f}g" if top_lane.avg_gold_diff_15 is not None else "N/A"
+            macro_bullets.append(
+                f"Primary Pressure Lane (heuristic index {top_lane.pressure_index}): {top_lane.lane} (observed GD@15 {gd_str})."
+            )
+        if opp_macro.blue_win_rate_pct is not None and opp_macro.red_win_rate_pct is not None:
+            macro_bullets.append(
+                f"Observed Side Split: {opp_macro.blue_win_rate_pct}% Blue WR vs {opp_macro.red_win_rate_pct}% Red WR."
+            )
 
     md_lines = [
         f"# FearlessEdge Scouting Dossier: {sim.my_team_name} vs {sim.opponent_team_name}",
-        f"- **Format:** {req.series_format} ({req.fearless_mode.title()} Fearless) · **Entering Game {req.current_game_number}**",
-        f"- **Engine:** FearlessEdge Deterministic GRID Telemetry Solver (0 AI Credits)",
+        f"- **Data Mode:** `{sim.provenance.data_mode.upper()}` (`is_synthetic={sim.provenance.is_synthetic}`)",
+        f"- **Source:** {sim.provenance.data_source}",
+        f"- **Sample Size:** {opp_macro.games_analyzed} opponent games / {opp_macro.series_analyzed} series · **Confidence:** `{sim.provenance.confidence_level}`",
+        f"- **Format:** {req.series_format} ({req.fearless_mode.title()} Fearless) · **Game {req.current_game_number}**",
         "",
         "## 1. Executive Verdict & Side Selection",
         verdict,
-        f"- **Recommended Side:** **{rec_side}** — {side_reason}",
+        f"- **Side Recommendation:** **{rec_side or 'INSUFFICIENT DATA'}** — {side_reason}",
         "",
-        "## 2. Priority Ban Plan (Pinch Targets)",
+        "## 2. Priority Ban Plan (Explainable Recommendations)",
     ]
     for idx, b in enumerate(sim.ban_recommendations[:5], 1):
         md_lines.append(
-            f"{idx}. **{b.champion}** ({b.target_role} · {b.target_player}) — Pinch Score `{b.pinch_score}` · {b.reason}"
+            f"{idx}. **{b.champion}** ({b.target_role} · {b.target_player}) [{b.confidence} / {b.basis}] — {b.reason} | Evidence: {b.evidence_summary} | Impact: {b.pool_impact}"
         )
 
-    md_lines.extend(["", "## 3. Game 1 → Game " + str(max_games) + " Pool Collapse Forecast"])
+    md_lines.extend(["", f"## 3. Game 1 → Game {max_games} Pool Collapse Forecast"])
+    for a in assumptions:
+        md_lines.append(f"> Assumption: {a}")
     for curve in collapse_curves:
         pts_str = " | ".join(
-            f"G{pt.game_number}: {pt.remaining_comfort} comfort ({pt.risk})" for pt in curve.points
+            f"G{pt.game_number}{' (proj)' if pt.is_projection else ''}: {pt.remaining_comfort} comfort ({pt.risk})"
+            for pt in curve.points
         )
-        md_lines.append(f"- **{curve.role} ({curve.player_name}):** {pts_str}")
+        md_lines.append(f"- **{curve.role} ({curve.player_name}, {curve.historical_evidence_games}G evidence):** {pts_str}")
 
-    md_lines.extend(["", "## 4. Opponent Duo Synergies (From GRID Logs)"])
-    for d in sim.opponent_duos[:4]:
-        status = "OPEN" if d.available_now else "BROKEN/LOCKED"
-        md_lines.append(
-            f"- **{d.pair_type}:** {d.champ_a} ({d.player_a}) + {d.champ_b} ({d.player_b}) — {d.games}G, {d.win_rate_pct}% WR [{status}]"
-        )
-
-    md_lines.extend(["", "## 5. 0–15m Early-Game Macro Counter-Blueprint"])
+    md_lines.extend(["", "## 4. Observed Macro Blueprint"])
     for b in macro_bullets:
         md_lines.append(f"- {b}")
 
     return ScoutingDossierResponse(
+        provenance=sim.provenance,
         matchup_title=f"{sim.my_team_name} vs {sim.opponent_team_name} — Game {req.current_game_number} Dossier",
         generated_by="FearlessEdge Deterministic Engine (0 AI Credits)",
         series_format=req.series_format,
@@ -1083,6 +1370,7 @@ def generate_scouting_dossier(
         recommended_side=rec_side,
         side_rationale=side_reason,
         executive_verdict=verdict,
+        assumptions_summary=assumptions,
         opponent_collapse_curves=collapse_curves,
         priority_ban_plan=sim.ban_recommendations[:5],
         duo_threats=sim.opponent_duos[:4],

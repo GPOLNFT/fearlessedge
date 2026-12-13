@@ -1,35 +1,37 @@
-# Cloud9 × JetBrains "Sky's The Limit" Hackathon — Başvuru & Kazanma Rehberi (v2.0)
+# Cloud9 × JetBrains "Sky's The Limit" Hackathon — Submission & Demo Guide
 
-**Hedef Kategori:** Category 2 — *League of Legends (Macro Scouting, Draft Management & Automated Scouting Reports)*  
-**Son Başvuru:** **12 Ocak 2027, saat 11:00 PT (TSİ 22:00)**  
-**Ödül:** 1. **$6.000 + GDC (uçak/otel/bilet) + 1 yıl JetBrains All Products Pack** | 2. **$2.000**
-
----
-
-## Neden v2.0 Kazandırır? (5 Jüri Kriterine Tam Uyum)
-
-1. **Technological Implementation & JetBrains Zorunluluğu:**
-   - `.idea/runConfigurations/` + `.idea/fearlessedge.iml` + [backend/fearlessedge.http](backend/fearlessedge.http) (**JetBrains HTTP Client** test koleksiyonu) hazır.
-   - Hem **GRID Central Data GraphQL**, hem **GRID Series State GraphQL**, hem **GRID File Download JSONL** hem de offline `.jsonl` desteği var.
-   - **Sıfır AI kredisi**: Tüm analizler Bayesian konfor skoru, marjinal konfor paylaşımı, kompozisyon denge matrisi ve tarihsel duo sinerji madenciliğiyle deterministik çalışır.
-2. **Design (Tam Ürün Deneyimi):**
-   - Gerçek **20 adımlı LoL rekabetçi draft sahnesi** (`B1-B3 | P1-P3 | B4-B5 | P4-P5`), **30 saniyelik sahne saati**, Riot Data Dragon şampiyon portreleri ve canlı AD/AP/Engage/Frontline kompozisyon barları.
-3. **Potential Impact & Quality of Idea:**
-   - **Automated Scouting Dossier** sekmesi (`G1→G5 Pool Collapse Matrix`, taraf seçimi önerisi `BLUE vs RED`, tek tık PDF yazdırma ve `.md` indirme) doğrudan kategori açıklamasında istenen *"automated scouting report generation"* gereksinimini karşılar.
-   - `DAMAGE SKEW` (kalan orta koridor havuzu %100 AD kaldı uyarısı) ve `BLIND-PICK TRAP` (kör seçim şampiyonu tükendi uyarısı) gerçek koç içgörüleri sunar.
+**Track:** Category 2 — *League of Legends (Macro Scouting, Draft Management & Automated Scouting Reports)*  
+**Official Page:** https://cloud9.devpost.com  
+**Submission Deadline:** **January 12, 2027 at 11:00 AM PT**  
 
 ---
 
-## Gönderim Öncesi Senin Yapacağın 4 Kısa Adım (Kredi Harcamadan)
-1. **PyCharm / WebStorm'da Aç & Çalıştır:**
-   - `C:\Users\GUVEN POLAT\.gemini\antigravity\scratch\fearlessedge` klasörünü PyCharm (veya WebStorm) ile aç, `FearlessEdge Backend (FastAPI)` konfigürasyonunu çalıştır ve `backend/fearlessedge.http` içindeki bir isteği IDE içinden tetikle (kural gereği JetBrains IDE kullanımını videoda 10 saniye göstermek puan kazandırır).
-2. **GitHub'a Public Push:**
-   - Kendi GitHub hesabında `fearlessedge` adında **public** repo aç ve bu klasörü push'la (`LICENSE` MIT hazır).
-3. **Ücretsiz GRID Hackathon Key (İsteğe Bağlı ama Güzel Artı):**
-   - Devpost sayfasındaki GRID erişim linkinden ücretsiz key alıp `GRID API & JSONL` sekmesinde bir canlı seri çekerek videoda gösterebilirsin (key almasan bile yerleşik 8 JSONL dosyasıyla tüm sistem eksiksiz çalışır).
-4. **3 Dakikalık Demo Video Çekimi (Konuşmasız / Ekran Kaydı + Kısa İngilizce Başlıklarla):**
-   - `0:00–0:25`: PyCharm + `fearlessedge.http` + sıfır AI kredisi mimarisi.
-   - `0:25–1:25`: **Live Draft War Room** — C9 vs TL Bo5 Game 3 seç, 30s sahne saatini başlat, `Execute Ban` / `Lock Pick` ile 20 adımlı draftı ilerlet, `CRITICAL PINCH` ve `AD/AP` kompozisyon uyarılarını göster.
-   - `1:25–2:10`: **Scouting Dossier & G1–G5** — G1'den G5'e havuz çöküş tablosunu, `BLUE/RED` taraf önerisini ve `.md` / PDF çıktısını göster.
-   - `2:10–2:45`: **Macro Fingerprint (0–15m)** — Voidgrub vs Dragon barını ve interaktif Sihirdar Vadisi haritası katmanlarını göster.
-   - `2:45–3:00`: **GRID API & JSONL Hub** — Ham JSONL önizleme + dosya yükleme / GRID GraphQL bağlantısını göster.
+## Pre-Submission Checklist
+- [x] **Zero Paid AI Credits:** 100% deterministic statistical & rule-based engine.
+- [x] **Explicit Data Integrity:** Unmistakable `DEMO / SYNTHETIC DATA` vs. `LIVE GRID DATA` modes; GRID failures never silently fall back to demo data.
+- [x] **Backend-Only Credentials:** `GRID_API_KEY` read strictly from `backend/.env` (never in frontend or query params).
+- [x] **Draft Rule Engine & Real 30s Timer:** 20-step competitive draft validation + Hard/Soft Fearless rules + wall-clock synced timer with single timeout action.
+- [x] **Automated Scouting Dossier & G1–G5 Forecast:** Transparent assumptions, observed vs. projected separation, PDF print, and `.md` export.
+- [x] **Public GitHub Repo & MIT License:** https://github.com/GPOLNFT/fearlessedge
+- [x] **GitHub Actions CI:** `.github/workflows/ci.yml` running `pytest`, `vitest`, `tsc -b`, and `vite build`.
+- [ ] **JetBrains IDE Demo Recording:** Record a `< 3 minute` video showing PyCharm / WebStorm usage + live app walkthrough.
+- [ ] **Devpost Form Submission:** Submit repo link + video + write-up on https://cloud9.devpost.com.
+
+---
+
+## Under-3-Minute Demo Video Script
+1. **0:00 – 0:25 | The Problem & JetBrains Workflow**
+   - Show the repository open in **JetBrains PyCharm / WebStorm** (`.idea/runConfigurations/` and `backend/fearlessedge.http`).
+   - Explain the stage problem: in Bo5 Fearless Draft Games 3–5, coaches have 30 seconds to track 20–40 locked champions, role depletion, AD/AP skews, and early macro tendencies.
+2. **0:25 – 0:50 | Starting the Product & Demo vs. Live Mode**
+   - Launch backend (`uvicorn app.main:app --host 127.0.0.1 --port 8000`) and open `http://127.0.0.1:8000`.
+   - Highlight the unmistakable `DEMO / SYNTHETIC DATA` banner, switch to `LIVE GRID DATA` to show zero synthetic fallback (guided empty state + GRID backend verification / `.jsonl` upload), then switch back to Demo or real imported match data.
+3. **0:50 – 1:45 | Live 20-Step Draft, Fearless Enforcement & Explainable Advice**
+   - Select `Cloud9 vs Team Liquid`, `Bo5`, `Game 3`, `Hard Fearless`.
+   - Start the **30s Clock** and demonstrate turn validation + Hard Fearless lockout badges (`LOCKED G1`/`G2`).
+   - Show an explainable recommendation card (`Reason`, `Evidence (sample size)`, `Pool Impact`, `Alternatives`, `Confidence`, `HEURISTIC` badge) and click **Execute Ban** / **Lock Pick**.
+4. **1:45 – 2:25 | Scouting Dossier, G1–G5 Forecast & Macro Fingerprint**
+   - Open **Scouting Dossier & G1–G5** to show observed games vs. `PROJ` forecast cells with explicit `assumed_picks`, side recommendation, and `.md`/PDF export.
+   - Open **Macro Fingerprint (0–15m)** to show observed First Blood / Voidgrub priority vs. heuristic aggression indices and the filterable Summoner's Rift SVG map.
+5. **2:25 – 2:50 | Value to a Pro Coach**
+   - Summarize: zero AI token cost, sub-millisecond deterministic answers on stage, and transparent data provenance.

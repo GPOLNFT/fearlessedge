@@ -1,26 +1,49 @@
-import React, { useState } from "react";
-import { CloudDownload, Database, Eye, FileJson, KeyRound, Upload } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  CloudDownload,
+  Database,
+  Eye,
+  FileJson,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
 import { api } from "../api";
-import { GridSeriesItem, ParsedSeries } from "../types";
+import { DataMode, GridSeriesItem, GridStatus, ParsedSeries } from "../types";
 
 interface GridHubViewProps {
+  dataMode: DataMode;
   seriesList: ParsedSeries[];
-  onDataUpdated: () => Promise<void>;
+  onDataUpdated: (switchToLive?: boolean) => Promise<void>;
   onLoadSeriesIntoSimulator: (series: ParsedSeries) => void;
 }
 
 export const GridHubView: React.FC<GridHubViewProps> = ({
+  dataMode,
   seriesList,
   onDataUpdated,
   onLoadSeriesIntoSimulator,
 }) => {
-  const [apiKey, setApiKey] = useState("");
+  const [gridStatus, setGridStatus] = useState<GridStatus | null>(null);
   const [gridResults, setGridResults] = useState<GridSeriesItem[]>([]);
   const [rawPreview, setRawPreview] = useState<{ seriesId: string; lines: string[] } | null>(null);
   const [statePreview, setStatePreview] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const refreshGridStatus = async () => {
+    try {
+      const s = await api.gridStatus();
+      setGridStatus(s);
+    } catch {
+      // ignore initial status fetch error
+    }
+  };
+
+  useEffect(() => {
+    void refreshGridStatus();
+  }, []);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -30,12 +53,29 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setStatusMsg(null);
     try {
       const parsed = await api.uploadJsonl(file);
-      await onDataUpdated();
+      await onDataUpdated(true);
+      await refreshGridStatus();
       setStatusMsg(
-        `Imported '${parsed.series_id}' (${parsed.blue_team_name} vs ${parsed.red_team_name}, ${parsed.games.length} games).`
+        `Imported live match '${parsed.series_id}' (${parsed.blue_team_name} vs ${parsed.red_team_name}, ${parsed.games.length} games) into LIVE DATA store.`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyGrid = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await api.verifyGrid();
+      await refreshGridStatus();
+      setStatusMsg(`GRID connection verified (LoL Title ID ${res.lol_title_id}).`);
+    } catch (err) {
+      await refreshGridStatus();
+      setErrorMsg(err instanceof Error ? err.message : "GRID verification failed");
     } finally {
       setBusy(false);
     }
@@ -46,10 +86,12 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await api.searchGridSeries(apiKey);
+      const res = await api.searchGridSeries();
       setGridResults(res.series);
+      await refreshGridStatus();
       setStatusMsg(`Fetched ${res.series.length} live LoL series from GRID Central Data GraphQL.`);
     } catch (err) {
+      await refreshGridStatus();
       setErrorMsg(err instanceof Error ? err.message : "GRID API query failed");
     } finally {
       setBusy(false);
@@ -61,12 +103,14 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const parsed = await api.importGridSeries(seriesId, apiKey);
-      await onDataUpdated();
+      const parsed = await api.importGridSeries(seriesId);
+      await onDataUpdated(true);
+      await refreshGridStatus();
       setStatusMsg(
-        `Downloaded & parsed GRID series ${parsed.series_id} (${parsed.games.length} games).`
+        `Downloaded & parsed real GRID series ${parsed.series_id} (${parsed.games.length} games) into LIVE DATA mode.`
       );
     } catch (err) {
+      await refreshGridStatus();
       setErrorMsg(err instanceof Error ? err.message : "GRID import failed");
     } finally {
       setBusy(false);
@@ -77,7 +121,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await api.fetchGridSeriesState(seriesId, apiKey);
+      const res = await api.fetchGridSeriesState(seriesId);
       setStatePreview(JSON.stringify(res.series_state, null, 2));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Series State GraphQL failed");
@@ -88,7 +132,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
 
   const handlePreviewRaw = async (seriesId: string) => {
     try {
-      const res = await api.getRawSeriesPreview(seriesId);
+      const res = await api.getRawSeriesPreview(seriesId, dataMode);
       setRawPreview({ seriesId: res.series_id, lines: res.lines });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load JSONL preview");
@@ -102,17 +146,18 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           <div className="panel-header">
             <h3 className="panel-title">
               <Upload size={16} color="var(--c9-cyan)" />
-              Upload GRID Match JSONL / ZIP
+              Import Real Match JSONL / ZIP (Live Data)
             </h3>
-            <span className="badge-zero">Offline &amp; Zero Credits</span>
+            <span className="badge-zero">Max 10 MB · Strict Schema Guard</span>
           </div>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
-            Upload any official GRID Series Events <code>.jsonl</code> or <code>.zip</code> file.
-            Parses draft picks/bans, player stats, First Blood, Dragons, Voidgrubs, and Towers.
+            Upload an official GRID Series Events <code>.jsonl</code> or <code>.zip</code> file.
+            Uploaded matches are stored strictly in <strong>LIVE DATA</strong> mode and never mixed
+            with synthetic demo data.
           </p>
           <label className="btn btn-primary" style={{ cursor: "pointer" }}>
             <FileJson size={15} />
-            {busy ? "Parsing..." : "Select .jsonl or .zip File"}
+            {busy ? "Validating & Parsing..." : "Select .jsonl or .zip File"}
             <input
               type="file"
               accept=".jsonl,.json,.zip"
@@ -127,26 +172,44 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           <div className="panel-header">
             <h3 className="panel-title">
               <CloudDownload size={16} color="var(--gold)" />
-              Official GRID API Connector (Central Data + Series State + File Download)
+              Backend GRID API Connector
             </h3>
+            <span
+              className={`risk-badge ${
+                gridStatus?.verified_connected ? "HEALTHY" : "WARNING"
+              }`}
+            >
+              {gridStatus?.verified_connected ? "VERIFIED CONNECTED" : "UNVERIFIED"}
+            </span>
           </div>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
-            Queries <code>api-op.grid.gg/central-data/graphql</code>,{" "}
-            <code>live-data-feed/series-state/graphql</code>, and{" "}
-            <code>api.grid.gg/file-download</code> with your free hackathon key.
+            Credentials are stored strictly on the backend in <code>backend/.env</code> (
+            <code>GRID_API_KEY</code>) and never exposed to the browser or query strings.
           </p>
-          <div style={{ display: "flex", gap: 8 }}>
-            <div className="field" style={{ flex: 1 }}>
-              <input
-                type="password"
-                placeholder="Paste x-api-key (optional if set in backend .env)"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-              />
+          <div style={{ fontSize: 12, marginBottom: 10 }} className="mono">
+            Backend Key Configured:{" "}
+            <strong
+              style={{
+                color: gridStatus?.key_configured ? "var(--emerald)" : "var(--crimson)",
+              }}
+            >
+              {gridStatus?.key_configured ? "YES" : "NO"}
+            </strong>
+            {" · "}Live Series Imported: <strong>{gridStatus?.live_series_loaded ?? 0}</strong>
+          </div>
+          {gridStatus?.last_error && (
+            <div style={{ fontSize: 11, color: "#fca5a5", marginBottom: 8 }}>
+              Last GRID Error: {gridStatus.last_error}
             </div>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" onClick={handleVerifyGrid} disabled={busy}>
+              <ShieldCheck size={14} />
+              Verify GRID Connection
+            </button>
             <button className="btn btn-gold" onClick={handleSearchGrid} disabled={busy}>
-              <KeyRound size={14} />
-              Fetch GRID Series
+              <CheckCircle2 size={14} />
+              Fetch Live LoL Series
             </button>
           </div>
         </div>
@@ -171,43 +234,45 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           <div className="panel-header">
             <h3 className="panel-title">Live GRID Central Data Results</h3>
           </div>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Series ID</th>
-                <th>Tournament</th>
-                <th>Matchup</th>
-                <th>Format</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gridResults.map((item) => (
-                <tr key={item.series_id}>
-                  <td className="mono">{item.series_id}</td>
-                  <td>{item.tournament}</td>
-                  <td>{item.teams.join(" vs ") || "TBD"}</td>
-                  <td>{item.format}</td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    <button
-                      className="btn btn-sm btn-primary"
-                      onClick={() => handleImportGridSeries(item.series_id)}
-                      disabled={busy}
-                    >
-                      Download JSONL
-                    </button>
-                    <button
-                      className="btn btn-sm"
-                      onClick={() => handleFetchSeriesState(item.series_id)}
-                      disabled={busy}
-                    >
-                      Live Series State
-                    </button>
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Series ID</th>
+                  <th>Tournament</th>
+                  <th>Matchup</th>
+                  <th>Format</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {gridResults.map((item) => (
+                  <tr key={item.series_id}>
+                    <td className="mono">{item.series_id}</td>
+                    <td>{item.tournament}</td>
+                    <td>{item.teams.join(" vs ") || "TBD"}</td>
+                    <td>{item.format}</td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => handleImportGridSeries(item.series_id)}
+                        disabled={busy}
+                      >
+                        Download JSONL
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => handleFetchSeriesState(item.series_id)}
+                        disabled={busy}
+                      >
+                        Live Series State
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -239,56 +304,70 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
         <div className="panel-header">
           <h3 className="panel-title">
             <Database size={16} color="var(--c9-cyan)" />
-            Loaded Pro JSONL Series Datasets ({seriesList.length})
+            Loaded Series in {dataMode === "demo" ? "DEMO / SYNTHETIC" : "LIVE"} Store (
+            {seriesList.length})
           </h3>
         </div>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Series ID</th>
-              <th>Date</th>
-              <th>Tournament</th>
-              <th>Matchup</th>
-              <th>Games</th>
-              <th>Source File</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {seriesList.map((s) => (
-              <tr key={s.series_id}>
-                <td className="mono">{s.series_id}</td>
-                <td className="mono">{s.date}</td>
-                <td>{s.tournament_name}</td>
-                <td>
-                  <strong>{s.blue_team_name}</strong> vs <strong>{s.red_team_name}</strong>
-                </td>
-                <td className="mono">
-                  {s.games.length} ({s.format})
-                </td>
-                <td className="mono" style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  {s.source_file || "in-memory"}
-                </td>
-                <td style={{ display: "flex", gap: 6 }}>
-                  <button className="btn btn-sm" onClick={() => onLoadSeriesIntoSimulator(s)}>
-                    Load Sim
-                  </button>
-                  <button className="btn btn-sm" onClick={() => handlePreviewRaw(s.series_id)}>
-                    <Eye size={12} />
-                    Raw JSONL
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {seriesList.length === 0 ? (
+          <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+            No series loaded in {dataMode.toUpperCase()} mode. Upload a real <code>.jsonl</code>{" "}
+            file above or import from GRID API.
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Series ID</th>
+                  <th>Date</th>
+                  <th>Tournament</th>
+                  <th>Matchup</th>
+                  <th>Games</th>
+                  <th>Provenance</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {seriesList.map((s) => (
+                  <tr key={s.series_id}>
+                    <td className="mono">{s.series_id}</td>
+                    <td className="mono">{s.date}</td>
+                    <td>{s.tournament_name}</td>
+                    <td>
+                      <strong>{s.blue_team_name}</strong> vs <strong>{s.red_team_name}</strong>
+                    </td>
+                    <td className="mono">
+                      {s.games.length} ({s.format})
+                    </td>
+                    <td>
+                      <span className={`risk-badge ${s.is_synthetic ? "WARNING" : "HEALTHY"}`}>
+                        {s.is_synthetic ? "SYNTHETIC DEMO" : "REAL / IMPORTED"}
+                      </span>
+                    </td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      <button className="btn btn-sm" onClick={() => onLoadSeriesIntoSimulator(s)}>
+                        Load Sim
+                      </button>
+                      {s.is_synthetic && (
+                        <button className="btn btn-sm" onClick={() => handlePreviewRaw(s.series_id)}>
+                          <Eye size={12} />
+                          Raw JSONL
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {rawPreview && (
         <div className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
-              Raw GRID JSONL Telemetry Preview — {rawPreview.seriesId}
+              Raw JSONL Telemetry Preview — {rawPreview.seriesId}
             </h3>
             <button className="btn btn-sm" onClick={() => setRawPreview(null)}>
               Close

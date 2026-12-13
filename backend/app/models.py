@@ -8,6 +8,22 @@ Side = Literal["BLUE", "RED"]
 FearlessMode = Literal["hard", "soft"]
 SeriesFormat = Literal["Bo3", "Bo5"]
 DamageType = Literal["AD", "AP", "MIXED", "UTIL"]
+DataMode = Literal["demo", "live"]
+ConfidenceLevel = Literal["HIGH", "MEDIUM", "LOW", "INSUFFICIENT"]
+EvidenceBasis = Literal["observed", "statistical", "heuristic", "insufficient_data"]
+
+
+class DataProvenance(BaseModel):
+    data_mode: DataMode
+    is_synthetic: bool
+    data_source: str
+    matches_count: int
+    series_count: int
+    observations_count: int = 0
+    last_updated: str
+    basis: EvidenceBasis
+    confidence_level: ConfidenceLevel
+    note: str = ""
 
 
 class DraftPick(BaseModel):
@@ -80,6 +96,9 @@ class ParsedSeries(BaseModel):
     macro_events: List[MacroEvent] = Field(default_factory=list)
     player_stats: List[PlayerGameStat] = Field(default_factory=list)
     source_file: Optional[str] = None
+    is_synthetic: bool = False
+    data_source: str = "Uploaded GRID JSONL"
+    imported_at: str = ""
 
 
 class ChampionPoolEntry(BaseModel):
@@ -113,11 +132,13 @@ class PlayerPoolSummary(BaseModel):
     remaining_comfort_champions: int
     remaining_blind_safe: int = 0
     pool_survival_pct: float
-    depletion_risk: Literal["HEALTHY", "WARNING", "CRITICAL"]
+    depletion_risk: Literal["HEALTHY", "WARNING", "CRITICAL", "INSUFFICIENT_DATA"]
+    confidence: ConfidenceLevel = "MEDIUM"
     champions: List[ChampionPoolEntry]
 
 
 class BanRecommendation(BaseModel):
+    action: Literal["BAN", "PICK"] = "BAN"
     champion: str
     ddragon: str = ""
     target_role: Role
@@ -128,6 +149,12 @@ class BanRecommendation(BaseModel):
     comfort_share_removed_pct: float
     pinch_score: float
     reason: str
+    evidence_summary: str = ""
+    pool_impact: str = ""
+    alternatives: List[str] = Field(default_factory=list)
+    sample_size: int = 0
+    confidence: ConfidenceLevel = "LOW"
+    basis: EvidenceBasis = "heuristic"
 
 
 class CompAnalysis(BaseModel):
@@ -155,6 +182,7 @@ class DuoSynergy(BaseModel):
     wins: int
     win_rate_pct: float
     available_now: bool
+    confidence: ConfidenceLevel = "LOW"
 
 
 class DraftStepAdvice(BaseModel):
@@ -164,6 +192,7 @@ class DraftStepAdvice(BaseModel):
     side: Optional[Side] = None
     label: str
     recommendations: List[BanRecommendation] = Field(default_factory=list)
+    fallback_note: Optional[str] = None
 
 
 class LockedChampionInfo(BaseModel):
@@ -175,7 +204,31 @@ class LockedChampionInfo(BaseModel):
     role: Optional[Role] = None
 
 
+class DraftValidationResult(BaseModel):
+    valid: bool
+    reason: str
+
+
+class DraftActionCheckRequest(BaseModel):
+    champion: str
+    action_type: Literal["BAN", "PICK"]
+    acting_side: Side
+    role: Optional[Role] = None
+    series_format: SeriesFormat = "Bo5"
+    fearless_mode: FearlessMode = "hard"
+    current_game_number: int = Field(default=1, ge=1, le=5)
+    my_team_id: str
+    opponent_team_id: str
+    my_side_current_game: Side = "BLUE"
+    prior_games: List[GameDraft] = Field(default_factory=list)
+    current_bans: List[str] = Field(default_factory=list)
+    current_blue_picks: List[DraftPick] = Field(default_factory=list)
+    current_red_picks: List[DraftPick] = Field(default_factory=list)
+    active_draft_step: Optional[int] = None
+
+
 class FearlessSimulationRequest(BaseModel):
+    data_mode: DataMode = "demo"
     my_team_id: str
     opponent_team_id: str
     series_format: SeriesFormat = "Bo5"
@@ -190,6 +243,7 @@ class FearlessSimulationRequest(BaseModel):
 
 
 class FearlessSimulationResponse(BaseModel):
+    provenance: DataProvenance
     my_team_id: str
     my_team_name: str
     opponent_team_id: str
@@ -214,10 +268,12 @@ class FearlessSimulationResponse(BaseModel):
 
 class RoleCollapsePoint(BaseModel):
     game_number: int
+    is_projection: bool
     remaining_comfort: int
     remaining_total: int
     survival_pct: float
-    risk: Literal["HEALTHY", "WARNING", "CRITICAL"]
+    assumed_picks: List[str] = Field(default_factory=list)
+    risk: Literal["HEALTHY", "WARNING", "CRITICAL", "INSUFFICIENT_DATA"]
 
 
 class RoleCollapseCurve(BaseModel):
@@ -225,17 +281,20 @@ class RoleCollapseCurve(BaseModel):
     player_name: str
     baseline_comfort: int
     baseline_total: int
+    historical_evidence_games: int
     points: List[RoleCollapsePoint]
 
 
 class ScoutingDossierResponse(BaseModel):
+    provenance: DataProvenance
     matchup_title: str
     generated_by: str
     series_format: SeriesFormat
     fearless_mode: FearlessMode
-    recommended_side: Side
+    recommended_side: Optional[Side] = None
     side_rationale: str
     executive_verdict: str
+    assumptions_summary: List[str] = Field(default_factory=list)
     opponent_collapse_curves: List[RoleCollapseCurve]
     priority_ban_plan: List[BanRecommendation]
     duo_threats: List[DuoSynergy]
@@ -256,8 +315,8 @@ class LanePressureStat(BaseModel):
     early_kill_participation_pct: float
     first_blood_share_pct: float
     first_tower_share_pct: float
-    avg_gold_diff_15: float
-    pressure_index: float
+    avg_gold_diff_15: Optional[float] = None
+    pressure_index: Optional[float] = None
 
 
 class HeatmapPoint(BaseModel):
@@ -269,24 +328,27 @@ class HeatmapPoint(BaseModel):
 
 
 class MacroFingerprintResponse(BaseModel):
+    provenance: DataProvenance
     team_id: str
     team_name: str
     games_analyzed: int
     series_analyzed: int
-    win_rate_pct: float
-    blue_win_rate_pct: float
-    red_win_rate_pct: float
-    first_blood_rate_pct: float
-    avg_first_blood_sec: Optional[float]
-    first_dragon_rate_pct: float
-    avg_first_dragon_sec: Optional[float]
-    first_voidgrub_rate_pct: float
-    avg_first_voidgrub_sec: Optional[float]
-    voidgrub_over_dragon_priority_pct: float
-    first_tower_rate_pct: float
-    avg_first_tower_sec: Optional[float]
-    avg_game_duration_sec: float
-    early_aggression_index: float
+    sample_sufficient: bool
+    win_rate_pct: Optional[float] = None
+    blue_win_rate_pct: Optional[float] = None
+    red_win_rate_pct: Optional[float] = None
+    first_blood_rate_pct: Optional[float] = None
+    avg_first_blood_sec: Optional[float] = None
+    first_dragon_rate_pct: Optional[float] = None
+    avg_first_dragon_sec: Optional[float] = None
+    first_voidgrub_rate_pct: Optional[float] = None
+    avg_first_voidgrub_sec: Optional[float] = None
+    voidgrub_over_dragon_priority_pct: Optional[float] = None
+    first_tower_rate_pct: Optional[float] = None
+    avg_first_tower_sec: Optional[float] = None
+    avg_game_duration_sec: Optional[float] = None
+    early_aggression_index: Optional[float] = None
+    calculation_notes: Dict[str, str] = Field(default_factory=dict)
     time_windows: List[TimeWindowStat]
     lane_pressure: List[LanePressureStat]
     early_heatmap_points: List[HeatmapPoint]
@@ -300,8 +362,9 @@ class TeamSummary(BaseModel):
     series_played: int
     win_rate_pct: float
     roster: Dict[Role, str]
+    data_mode: DataMode = "demo"
+    is_synthetic: bool = True
 
 
 class GridImportRequest(BaseModel):
     series_id: str
-    api_key: Optional[str] = None
