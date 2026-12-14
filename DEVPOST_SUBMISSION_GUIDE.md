@@ -14,11 +14,11 @@
 - [x] **Draft Rule Engine & Real 30s Timer:** 20-step competitive draft validation + Hard/Soft Fearless rules + wall-clock synced timer with single timeout action.
 - [x] **125+ Champion Coverage & G1–G5 Forecast:** Transparent assumptions, observed vs. projected separation, PDF print, and `.md` export.
 - [x] **Cloud Deploy Ready:** `vercel.json` + `api/index.py` and `render.yaml` included.
+- [x] **Public Live Demo URL:** https://fearlessedge.vercel.app
 - [x] **Public GitHub Repo & MIT License:** https://github.com/GPOLNFT/fearlessedge
 - [x] **GitHub Actions CI:** `.github/workflows/ci.yml` running `pytest`, `vitest`, `tsc -b`, and `vite build`.
-- [ ] **Deploy Public Demo URL:** Import `GPOLNFT/fearlessedge` at https://vercel.com/new -> Deploy -> paste URL at top of `README.md`.
 - [ ] **JetBrains IDE Demo Recording:** Record a `< 3 minute` video showing PyCharm / WebStorm + Junie/AI workflow + live app walkthrough, then paste YouTube link at top of `README.md`.
-- [ ] **Devpost Form Submission:** Submit repo link + live demo URL + video + write-up on https://cloud9.devpost.com.
+- [ ] **Devpost Form Submission:** Submit repo link + live demo URL (https://fearlessedge.vercel.app) + video + write-up on https://cloud9.devpost.com.
 
 ---
 

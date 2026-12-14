@@ -2,9 +2,9 @@
 
 Built for the **Cloud9 × JetBrains "Sky's The Limit" Hackathon** (Category 2: *League of Legends — Macro Scouting, Draft Management & Automated Scouting Reports*).
 
+- **Live Public Demo:** https://fearlessedge.vercel.app
 - **GitHub Repository:** https://github.com/GPOLNFT/fearlessedge
 - **Hackathon Page:** https://cloud9.devpost.com
-- **Live Public Demo:** *(Deploy in 1 click via `vercel.json` / `render.yaml` and paste your public URL here)*
 - **Demo Video (< 3 min):** *(Paste your YouTube / Loom walkthrough link here)*
 
 **FearlessEdge** is a **100% deterministic, zero-AI-credit** tactical scouting and Fearless Draft simulation workstation powered by official **GRID** telemetry (`Central Data GraphQL`, `Series State GraphQL`, and `File Download JSONL`).
