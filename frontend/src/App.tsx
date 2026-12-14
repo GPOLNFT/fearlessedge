@@ -1,19 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Database,
   Download,
   FileText,
   FlaskConical,
+  Lock,
+  Menu,
   Radar,
   Radio,
   RotateCcw,
+  Shield,
+  SlidersHorizontal,
   Swords,
+  X,
 } from "lucide-react";
 import { api } from "./api";
+import { BrandLogo } from "./components/BrandLogo";
+import { ChampAvatar } from "./components/ChampAvatar";
 import { DraftWarRoom } from "./components/DraftWarRoom";
 import { GridHubView } from "./components/GridHubView";
 import { MacroView } from "./components/MacroView";
+import { PoolMatrixView } from "./components/PoolMatrixView";
 import { ScoutingDossierView } from "./components/ScoutingDossierView";
 import {
   DataMode,
@@ -32,11 +43,19 @@ import {
 } from "./types";
 import { COMPETITIVE_DRAFT_ORDER, validateNextDraftAction } from "./utils/draftRules";
 
-type ActiveTab = "fearless" | "dossier" | "macro" | "grid";
+type ActiveTab = "fearless" | "pools" | "dossier" | "macro" | "grid";
 
 export const App: React.FC = () => {
   const [dataMode, setDataMode] = useState<DataMode>("demo");
   const [activeTab, setActiveTab] = useState<ActiveTab>("fearless");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Left Collapsible Drawers ("solda açılır pencereler")
+  const [drawerMatchupOpen, setDrawerMatchupOpen] = useState(true);
+  const [drawerGraveyardOpen, setDrawerGraveyardOpen] = useState(false);
+  const [drawerAlertsOpen, setDrawerAlertsOpen] = useState(false);
+
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [seriesList, setSeriesList] = useState<ParsedSeries[]>([]);
 
@@ -296,14 +315,12 @@ export const App: React.FC = () => {
       });
       if (check.valid) {
         handleExecuteStageAction(r.champion, r.target_role);
-        setStageNotice(
-          `Stage Timer Expired (0s): Auto-executed ${stepMeta.label} -> ${r.champion}.`
-        );
+        setStageNotice(`Timeout (0s): Auto-locked ${stepMeta.label} -> ${r.champion}.`);
         return;
       }
     }
     setStageNotice(
-      `Stage Timer Expired (0s): No valid automatic recommendation found for ${COMPETITIVE_DRAFT_ORDER[activeStep].label}.`
+      `Timeout (0s): No valid option for ${COMPETITIVE_DRAFT_ORDER[activeStep].label}.`
     );
   }, [
     activeStep,
@@ -375,301 +392,464 @@ export const App: React.FC = () => {
   const visiblePriorGames = priorGames.filter((g) => g.game_number < currentGameNumber);
   const liveEmpty = dataMode === "live" && teams.length < 2;
 
+  const navItems: Array<{
+    id: ActiveTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number | string;
+  }> = [
+    { id: "fearless", label: "Draft Stage", icon: <Swords size={16} /> },
+    {
+      id: "pools",
+      label: "Pool Matrix",
+      icon: <Shield size={16} />,
+      badge: simResult ? simResult.critical_pinch_alerts.length || undefined : undefined,
+    },
+    { id: "dossier", label: "G1–G5 Dossier", icon: <FileText size={16} /> },
+    { id: "macro", label: "Macro 0–15m", icon: <Radar size={16} /> },
+    { id: "grid", label: "GRID & JSONL", icon: <Database size={16} />, badge: seriesList.length },
+  ];
+
+  const selectTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="app-shell">
-      {/* Header */}
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">FE</div>
-          <div>
-            <div className="brand-title">
-              FearlessEdge
-              <span className="badge-zero">0 AI CREDITS</span>
-            </div>
-            <div className="brand-sub">
-              Cloud9 × JetBrains Hackathon · Pro LoL Fearless Draft &amp; Macro Scouting
-            </div>
-          </div>
-        </div>
-
-        <div className="mode-switcher" role="group" aria-label="Data mode selection">
+    <div className={`workstation ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      {/* LEFT COLLAPSIBLE SIDEBAR & TOOL DRAWERS */}
+      <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
+        <div className="sidebar-brand-row">
+          <BrandLogo collapsed={sidebarCollapsed} />
           <button
-            className={`mode-btn demo ${dataMode === "demo" ? "active" : ""}`}
-            onClick={() => setDataMode("demo")}
+            className="icon-btn"
+            onClick={() =>
+              mobileMenuOpen ? setMobileMenuOpen(false) : setSidebarCollapsed((c) => !c)
+            }
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            <FlaskConical size={14} />
-            DEMO / SYNTHETIC
-          </button>
-          <button
-            className={`mode-btn live ${dataMode === "live" ? "active" : ""}`}
-            onClick={() => setDataMode("live")}
-          >
-            <Radio size={14} />
-            LIVE GRID DATA
+            {mobileMenuOpen ? (
+              <X size={15} />
+            ) : sidebarCollapsed ? (
+              <ChevronRight size={15} />
+            ) : (
+              <ChevronLeft size={15} />
+            )}
           </button>
         </div>
 
-        <nav className="nav-tabs">
-          <button
-            className={`nav-tab ${activeTab === "fearless" ? "active" : ""}`}
-            onClick={() => setActiveTab("fearless")}
-          >
-            <Swords size={15} />
-            Live Draft War Room
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "dossier" ? "active" : ""}`}
-            onClick={() => setActiveTab("dossier")}
-          >
-            <FileText size={15} />
-            Scouting Dossier &amp; G1–G5
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "macro" ? "active" : ""}`}
-            onClick={() => setActiveTab("macro")}
-          >
-            <Radar size={15} />
-            Macro Fingerprint (0–15m)
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "grid" ? "active" : ""}`}
-            onClick={() => setActiveTab("grid")}
-          >
-            <Database size={15} />
-            GRID API &amp; JSONL ({seriesList.length})
-          </button>
+        {/* Workspace Navigation */}
+        <nav className="side-nav" aria-label="Workspace tools">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              className={`side-nav-item ${activeTab === item.id ? "active" : ""}`}
+              onClick={() => selectTab(item.id)}
+              title={item.label}
+            >
+              {item.icon}
+              {!sidebarCollapsed && <span>{item.label}</span>}
+              {!sidebarCollapsed && item.badge !== undefined && (
+                <span className="nav-count mono">{item.badge}</span>
+              )}
+            </button>
+          ))}
         </nav>
-      </header>
 
-      {/* Unmistakable Data Mode & Provenance Health Banner */}
-      <div
-        className={`provenance-banner ${dataMode === "demo" ? "is-demo" : "is-live"}`}
-        data-testid="data-mode-banner"
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span className={`mode-tag ${dataMode}`}>
-            {dataMode === "demo" ? "DEMO / SYNTHETIC DATA" : "LIVE GRID / UPLOADED DATA"}
-          </span>
-          <span style={{ fontSize: 12 }}>
-            {dataMode === "demo"
-              ? "Synthetic GRID-schema sample datasets for offline evaluation — NOT real pro match statistics."
-              : seriesList.length > 0
-                ? `Loaded ${seriesList.length} imported series (${teams.length} teams).`
-                : "No live GRID or uploaded JSONL data loaded yet (zero synthetic fallback)."}
-          </span>
-        </div>
-        {simResult?.provenance && (
-          <div className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-            Matches: {simResult.provenance.matches_count}G · Obs:{" "}
-            {simResult.provenance.observations_count} · Confidence:{" "}
-            <strong>{simResult.provenance.confidence_level}</strong>
+        {/* Left Collapsible Drawers ("solda açılır pencereler") */}
+        {!sidebarCollapsed && !liveEmpty && (
+          <div className="drawer-stack">
+            {/* Drawer 1: Matchup & Series Rules */}
+            <div className="side-drawer">
+              <button
+                className="side-drawer-trigger"
+                onClick={() => setDrawerMatchupOpen((v) => !v)}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <SlidersHorizontal size={13} color="var(--c9-cyan)" />
+                  Matchup &amp; Rules
+                </span>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    transform: drawerMatchupOpen ? "rotate(180deg)" : "none",
+                    transition: "transform 0.15s ease",
+                  }}
+                />
+              </button>
+              {drawerMatchupOpen && (
+                <div className="side-drawer-body">
+                  <div className="field">
+                    <label>My Team</label>
+                    <select
+                      value={myTeamId}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        const nextOpp = next === oppTeamId ? myTeamId : oppTeamId;
+                        if (next === oppTeamId) setOppTeamId(myTeamId);
+                        setMyTeamId(next);
+                        autoSeedPriorGames(next, nextOpp, seriesList);
+                      }}
+                    >
+                      {teams.map((t) => (
+                        <option key={t.team_id} value={t.team_id}>
+                          {t.team_name} ({t.region})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label>Opponent Team</label>
+                    <select
+                      value={oppTeamId}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        const nextMy = next === myTeamId ? oppTeamId : myTeamId;
+                        if (next === myTeamId) setMyTeamId(oppTeamId);
+                        setOppTeamId(next);
+                        autoSeedPriorGames(nextMy, next, seriesList);
+                      }}
+                    >
+                      {teams.map((t) => (
+                        <option key={t.team_id} value={t.team_id}>
+                          {t.team_name} ({t.region})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label>Format &amp; Game</label>
+                    <div className="seg-group" style={{ marginBottom: 4 }}>
+                      {(["Bo3", "Bo5"] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          className={`seg-btn ${seriesFormat === fmt ? "active" : ""}`}
+                          onClick={() => {
+                            setSeriesFormat(fmt);
+                            if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
+                          }}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="seg-group">
+                      {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          className={`seg-btn mono ${currentGameNumber === g ? "active" : ""}`}
+                          onClick={() => {
+                            setCurrentGameNumber(g);
+                            clearCurrentGameDraft();
+                          }}
+                        >
+                          G{g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label>Fearless &amp; Side</label>
+                    <div className="seg-group" style={{ marginBottom: 4 }}>
+                      {(["hard", "soft"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={`seg-btn ${fearlessMode === mode ? "active" : ""}`}
+                          onClick={() => setFearlessMode(mode)}
+                        >
+                          {mode.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="seg-group">
+                      {(["BLUE", "RED"] as const).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={`seg-btn ${mySide === s ? `active ${s.toLowerCase()}` : ""}`}
+                          onClick={() => setMySide(s)}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Drawer 2: Fearless Graveyard */}
+            <div className="side-drawer">
+              <button
+                className="side-drawer-trigger"
+                onClick={() => setDrawerGraveyardOpen((v) => !v)}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Lock size={13} color="var(--gold)" />
+                  Fearless Graveyard
+                  <span className="drawer-pill-count gold mono">
+                    {simResult?.total_locked_count ?? 0}
+                  </span>
+                </span>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    transform: drawerGraveyardOpen ? "rotate(180deg)" : "none",
+                    transition: "transform 0.15s ease",
+                  }}
+                />
+              </button>
+              {drawerGraveyardOpen && (
+                <div className="side-drawer-body">
+                  {visiblePriorGames.length === 0 ? (
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      Game 1 — no prior picks locked.
+                    </div>
+                  ) : (
+                    visiblePriorGames.map((g) => (
+                      <div key={g.game_number}>
+                        <div
+                          className="mono"
+                          style={{ fontSize: 10.5, color: "var(--text-secondary)", marginBottom: 4 }}
+                        >
+                          G{g.game_number} ({g.blue_team_id} vs {g.red_team_id})
+                        </div>
+                        <div className="graveyard-icons">
+                          {g.blue_picks.map((p) => (
+                            <span
+                              key={`b-${p.champion}`}
+                              className="graveyard-tile blue"
+                              title={`G${g.game_number} ${g.blue_team_id}: ${p.champion}`}
+                            >
+                              <ChampAvatar name={p.champion} size={24} locked />
+                            </span>
+                          ))}
+                          {g.red_picks.map((p) => (
+                            <span
+                              key={`r-${p.champion}`}
+                              className="graveyard-tile red"
+                              title={`G${g.game_number} ${g.red_team_id}: ${p.champion}`}
+                            >
+                              <ChampAvatar name={p.champion} size={24} locked />
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Drawer 3: Tactical Alerts */}
+            <div className="side-drawer">
+              <button
+                className="side-drawer-trigger"
+                onClick={() => setDrawerAlertsOpen((v) => !v)}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <AlertTriangle size={13} color="var(--crimson)" />
+                  Tactical Alerts
+                  <span className="drawer-pill-count danger mono">
+                    {simResult?.critical_pinch_alerts.length ?? 0}
+                  </span>
+                </span>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    transform: drawerAlertsOpen ? "rotate(180deg)" : "none",
+                    transition: "transform 0.15s ease",
+                  }}
+                />
+              </button>
+              {drawerAlertsOpen && (
+                <div className="side-drawer-body">
+                  {(simResult?.critical_pinch_alerts.length ?? 0) === 0 ? (
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>No alerts.</div>
+                  ) : (
+                    simResult?.critical_pinch_alerts.map((a, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          fontSize: 11,
+                          color: "var(--text-secondary)",
+                          lineHeight: 1.4,
+                          borderBottom: "1px solid var(--border)",
+                          paddingBottom: 6,
+                        }}
+                      >
+                        {a}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
-      </div>
 
-      {/* Matchup Controls */}
-      {!liveEmpty && (
-        <section className="controls-bar">
-          <div className="field">
-            <label>My Team</label>
-            <select
-              value={myTeamId}
-              onChange={(e) => {
-                const next = e.target.value;
-                const nextOpp = next === oppTeamId ? myTeamId : oppTeamId;
-                if (next === oppTeamId) setOppTeamId(myTeamId);
-                setMyTeamId(next);
-                autoSeedPriorGames(next, nextOpp, seriesList);
-              }}
-            >
-              {teams.map((t) => (
-                <option key={t.team_id} value={t.team_id}>
-                  {t.team_name} ({t.region})
-                </option>
-              ))}
-            </select>
+        {!sidebarCollapsed && (
+          <div style={{ marginTop: "auto", fontSize: 10.5, color: "var(--text-muted)" }}>
+            <span className="badge-zero">0 AI CREDITS · GRID READY</span>
           </div>
+        )}
+      </aside>
 
-          <div className="field">
-            <label>Opponent Team</label>
-            <select
-              value={oppTeamId}
-              onChange={(e) => {
-                const next = e.target.value;
-                const nextMy = next === myTeamId ? oppTeamId : myTeamId;
-                if (next === myTeamId) setMyTeamId(oppTeamId);
-                setOppTeamId(next);
-                autoSeedPriorGames(nextMy, next, seriesList);
-              }}
+      {/* MAIN FOCUSED WORKSPACE */}
+      <main className="main-stage">
+        {/* Slim Single-Row Header */}
+        <header className="slim-topbar">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              className="icon-btn mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              title="Open tools sidebar"
             >
-              {teams.map((t) => (
-                <option key={t.team_id} value={t.team_id}>
-                  {t.team_name} ({t.region})
-                </option>
-              ))}
-            </select>
-          </div>
+              <Menu size={16} />
+            </button>
 
-          <div className="field" style={{ flex: "0 0 auto" }}>
-            <label>Format &amp; Game</label>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <div className="seg-group">
-                {(["Bo3", "Bo5"] as const).map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    className={`seg-btn ${seriesFormat === fmt ? "active" : ""}`}
-                    onClick={() => {
-                      setSeriesFormat(fmt);
-                      if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
-                    }}
-                  >
-                    {fmt}
-                  </button>
-                ))}
-              </div>
-              <div className="seg-group">
-                {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    className={`seg-btn mono ${currentGameNumber === g ? "active" : ""}`}
-                    onClick={() => {
-                      setCurrentGameNumber(g);
-                      clearCurrentGameDraft();
-                    }}
-                  >
-                    G{g}
-                  </button>
-                ))}
-              </div>
+            <div className="mode-switcher" role="group" aria-label="Data mode selection">
+              <button
+                className={`mode-btn demo ${dataMode === "demo" ? "active" : ""}`}
+                onClick={() => setDataMode("demo")}
+              >
+                <FlaskConical size={13} />
+                DEMO / SYNTHETIC
+              </button>
+              <button
+                className={`mode-btn live ${dataMode === "live" ? "active" : ""}`}
+                onClick={() => setDataMode("live")}
+              >
+                <Radio size={13} />
+                LIVE GRID DATA
+              </button>
+            </div>
+
+            <div
+              className={`provenance-pill ${dataMode === "demo" ? "is-demo" : "is-live"}`}
+              data-testid="data-mode-banner"
+              title={
+                dataMode === "demo"
+                  ? "Synthetic GRID-schema sample datasets — NOT real pro match stats."
+                  : "Live GRID / Uploaded JSONL data only — zero synthetic fallback."
+              }
+            >
+              <strong>
+                {dataMode === "demo" ? "DEMO / SYNTHETIC DATA" : "LIVE GRID / UPLOADED DATA"}
+              </strong>
+              {simResult?.provenance && (
+                <span className="mono" style={{ opacity: 0.85 }}>
+                  · {simResult.provenance.matches_count}G · {simResult.provenance.confidence_level}
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="field" style={{ flex: "0 0 auto" }}>
-            <label>Fearless Rule &amp; Your Side</label>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <div className="seg-group">
-                {(["hard", "soft"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`seg-btn ${fearlessMode === mode ? "active" : ""}`}
-                    onClick={() => setFearlessMode(mode)}
-                  >
-                    {mode.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-              <div className="seg-group">
-                {(["BLUE", "RED"] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={`seg-btn ${mySide === s ? `active ${s.toLowerCase()}` : ""}`}
-                    onClick={() => setMySide(s)}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+          {!liveEmpty && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button
+                className="btn btn-sm"
+                onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
+              >
+                <RotateCcw size={12} />
+                Reset
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={handleExportBrief}
+                disabled={!simResult}
+              >
+                <Download size={12} />
+                Export JSON
+              </button>
             </div>
-          </div>
-
-          <div className="field" style={{ flex: "0 0 auto", display: "flex", alignItems: "flex-end", gap: 6 }}>
-            <button
-              className="btn"
-              onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
-            >
-              <RotateCcw size={13} />
-              Reset
-            </button>
-            <button
-              className="btn btn-primary"
-              onClick={handleExportBrief}
-              disabled={!simResult}
-            >
-              <Download size={13} />
-              JSON
-            </button>
-          </div>
-        </section>
-      )}
-
-      {error && <div className="alert-banner">{error}</div>}
-
-      {/* Guided Empty State in Live Mode */}
-      {liveEmpty && activeTab !== "grid" ? (
-        <div className="panel" style={{ textAlign: "center", padding: "36px 24px" }}>
-          <AlertTriangle size={28} color="var(--gold)" style={{ marginBottom: 10 }} />
-          <h3 style={{ margin: "0 0 8px" }}>No Live GRID or Uploaded JSONL Data Loaded</h3>
-          <p
-            style={{
-              color: "var(--text-secondary)",
-              maxWidth: 620,
-              margin: "0 auto 16px",
-              fontSize: 13,
-            }}
-          >
-            FearlessEdge never substitutes synthetic demo matches in <strong>LIVE GRID DATA</strong>{" "}
-            mode. Import a real match <code>.jsonl</code> file or pull a series via your backend{" "}
-            <code>GRID_API_KEY</code> in the GRID API &amp; JSONL Hub, or switch to{" "}
-            <strong>DEMO / SYNTHETIC</strong> mode.
-          </p>
-          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-            <button className="btn btn-primary" onClick={() => setActiveTab("grid")}>
-              <Database size={14} />
-              Open GRID API &amp; JSONL Hub
-            </button>
-            <button className="btn btn-gold" onClick={() => setDataMode("demo")}>
-              <FlaskConical size={14} />
-              Switch to Demo / Synthetic Mode
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {activeTab === "fearless" && simResult && (
-            <DraftWarRoom
-              simResult={simResult}
-              myTeamId={myTeamId}
-              mySide={mySide}
-              fearlessMode={fearlessMode}
-              currentGameNumber={currentGameNumber}
-              visiblePriorGames={visiblePriorGames}
-              currentBans={currentBans}
-              currentBluePicks={currentBluePicks}
-              currentRedPicks={currentRedPicks}
-              activeStep={activeStep}
-              stageNotice={stageNotice}
-              onExecuteStageAction={handleExecuteStageAction}
-              onTimeoutAction={handleTimeoutAction}
-              onUndoStage={handleUndoStage}
-              onClearStage={clearCurrentGameDraft}
-            />
           )}
+        </header>
 
-          {activeTab === "dossier" && <ScoutingDossierView dossier={dossier} />}
+        {error && <div className="alert-banner">{error}</div>}
 
-          {activeTab === "macro" && <MacroView myMacro={myMacro} oppMacro={oppMacro} />}
-        </>
-      )}
+        {liveEmpty && activeTab !== "grid" ? (
+          <div className="panel" style={{ textAlign: "center", padding: "36px 24px" }}>
+            <AlertTriangle size={28} color="var(--gold)" style={{ marginBottom: 10 }} />
+            <h3 style={{ margin: "0 0 8px" }}>No Live GRID or Uploaded JSONL Data Loaded</h3>
+            <p
+              style={{
+                color: "var(--text-secondary)",
+                maxWidth: 560,
+                margin: "0 auto 16px",
+                fontSize: 13,
+              }}
+            >
+              FearlessEdge never substitutes synthetic demo matches in{" "}
+              <strong>LIVE GRID DATA</strong> mode. Download &amp; upload a sample{" "}
+              <code>.jsonl</code> or connect your backend <code>GRID_API_KEY</code>.
+            </p>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              <button className="btn btn-primary" onClick={() => setActiveTab("grid")}>
+                <Database size={14} />
+                Open GRID &amp; JSONL Hub
+              </button>
+              <button className="btn btn-gold" onClick={() => setDataMode("demo")}>
+                <FlaskConical size={14} />
+                Switch to Demo Mode
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {activeTab === "fearless" && simResult && (
+              <DraftWarRoom
+                simResult={simResult}
+                mySide={mySide}
+                fearlessMode={fearlessMode}
+                currentGameNumber={currentGameNumber}
+                currentBans={currentBans}
+                currentBluePicks={currentBluePicks}
+                currentRedPicks={currentRedPicks}
+                activeStep={activeStep}
+                stageNotice={stageNotice}
+                onExecuteStageAction={handleExecuteStageAction}
+                onTimeoutAction={handleTimeoutAction}
+                onUndoStage={handleUndoStage}
+                onClearStage={clearCurrentGameDraft}
+                onOpenPoolMatrix={() => setActiveTab("pools")}
+              />
+            )}
 
-      {activeTab === "grid" && (
-        <GridHubView
-          dataMode={dataMode}
-          seriesList={seriesList}
-          onDataUpdated={handleDataUpdated}
-          onLoadSeriesIntoSimulator={handleLoadSeriesIntoSimulator}
-        />
-      )}
+            {activeTab === "pools" && (
+              <PoolMatrixView
+                simResult={simResult}
+                myTeamId={myTeamId}
+                activeStep={activeStep}
+                onExecuteStageAction={handleExecuteStageAction}
+              />
+            )}
 
-      <footer className="disclaimer-footer">
-        FearlessEdge isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions
-        of Riot Games or anyone officially involved in producing or managing Riot Games properties.
-        Riot Games, and all associated properties are trademarks or registered trademarks of Riot
-        Games, Inc.
-      </footer>
+            {activeTab === "dossier" && <ScoutingDossierView dossier={dossier} />}
+
+            {activeTab === "macro" && <MacroView myMacro={myMacro} oppMacro={oppMacro} />}
+          </>
+        )}
+
+        {activeTab === "grid" && (
+          <GridHubView
+            dataMode={dataMode}
+            seriesList={seriesList}
+            onDataUpdated={handleDataUpdated}
+            onLoadSeriesIntoSimulator={handleLoadSeriesIntoSimulator}
+          />
+        )}
+
+        <footer className="disclaimer-footer">
+          FearlessEdge isn&apos;t endorsed by Riot Games. Trademarks belong to Riot Games, Inc.
+        </footer>
+      </main>
     </div>
   );
 };

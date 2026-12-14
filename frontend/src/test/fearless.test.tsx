@@ -199,11 +199,9 @@ describe("DraftWarRoom 30s Stage Timer", () => {
     render(
       <DraftWarRoom
         simResult={MOCK_SIM}
-        myTeamId="C9"
         mySide="BLUE"
         fearlessMode="hard"
         currentGameNumber={3}
-        visiblePriorGames={[]}
         currentBans={[]}
         currentBluePicks={[]}
         currentRedPicks={[]}
