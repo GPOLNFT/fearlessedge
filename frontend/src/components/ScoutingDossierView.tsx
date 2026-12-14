@@ -2,6 +2,7 @@ import React from "react";
 import { Download, FileText, Info, Printer, ShieldAlert, TrendingDown } from "lucide-react";
 import { ScoutingDossierResponse } from "../types";
 import { ChampAvatar } from "./ChampAvatar";
+import { RoleIcon } from "./RoleIcon";
 
 interface ScoutingDossierViewProps {
   dossier: ScoutingDossierResponse | null;
@@ -145,7 +146,10 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
               {dossier.opponent_collapse_curves.map((curve) => (
                 <tr key={curve.role}>
                   <td>
-                    <span className="role-tag">{curve.role}</span>
+                    <span className="role-tag">
+                      <RoleIcon role={curve.role} size={11} />
+                      {curve.role}
+                    </span>
                   </td>
                   <td>
                     <strong>{curve.player_name}</strong>

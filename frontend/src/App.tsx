@@ -510,69 +510,86 @@ export const App: React.FC = () => {
             </select>
           </div>
 
-          <div className="field">
-            <label>Series Format &amp; Game</label>
-            <div style={{ display: "flex", gap: 6 }}>
-              <select
-                value={seriesFormat}
-                onChange={(e) => {
-                  const fmt = e.target.value as SeriesFormat;
-                  setSeriesFormat(fmt);
-                  if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
-                }}
-              >
-                <option value="Bo5">Bo5</option>
-                <option value="Bo3">Bo3</option>
-              </select>
-              <select
-                value={currentGameNumber}
-                onChange={(e) => {
-                  setCurrentGameNumber(Number(e.target.value));
-                  clearCurrentGameDraft();
-                }}
-              >
-                {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
-                  <option key={g} value={g}>
-                    Game {g}
-                  </option>
+          <div className="field" style={{ flex: "0 0 auto" }}>
+            <label>Format &amp; Game</label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div className="seg-group">
+                {(["Bo3", "Bo5"] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    className={`seg-btn ${seriesFormat === fmt ? "active" : ""}`}
+                    onClick={() => {
+                      setSeriesFormat(fmt);
+                      if (fmt === "Bo3" && currentGameNumber > 3) setCurrentGameNumber(3);
+                    }}
+                  >
+                    {fmt}
+                  </button>
                 ))}
-              </select>
+              </div>
+              <div className="seg-group">
+                {Array.from({ length: maxGames }, (_, i) => i + 1).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`seg-btn mono ${currentGameNumber === g ? "active" : ""}`}
+                    onClick={() => {
+                      setCurrentGameNumber(g);
+                      clearCurrentGameDraft();
+                    }}
+                  >
+                    G{g}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="field">
-            <label>Fearless Rule &amp; Side</label>
-            <div style={{ display: "flex", gap: 6 }}>
-              <select
-                value={fearlessMode}
-                onChange={(e) => setFearlessMode(e.target.value as FearlessMode)}
-              >
-                <option value="hard">Hard Fearless (Mutual)</option>
-                <option value="soft">Soft Fearless (Team)</option>
-              </select>
-              <select value={mySide} onChange={(e) => setMySide(e.target.value as Side)}>
-                <option value="BLUE">Blue Side</option>
-                <option value="RED">Red Side</option>
-              </select>
+          <div className="field" style={{ flex: "0 0 auto" }}>
+            <label>Fearless Rule &amp; Your Side</label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div className="seg-group">
+                {(["hard", "soft"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`seg-btn ${fearlessMode === mode ? "active" : ""}`}
+                    onClick={() => setFearlessMode(mode)}
+                  >
+                    {mode.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+              <div className="seg-group">
+                {(["BLUE", "RED"] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`seg-btn ${mySide === s ? `active ${s.toLowerCase()}` : ""}`}
+                    onClick={() => setMySide(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+          <div className="field" style={{ flex: "0 0 auto", display: "flex", alignItems: "flex-end", gap: 6 }}>
             <button
               className="btn"
-              style={{ flex: 1 }}
               onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={13} />
               Reset
             </button>
             <button
               className="btn btn-primary"
-              style={{ flex: 1.2 }}
               onClick={handleExportBrief}
               disabled={!simResult}
             >
-              <Download size={14} />
+              <Download size={13} />
               JSON
             </button>
           </div>

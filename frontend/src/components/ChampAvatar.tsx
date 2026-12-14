@@ -8,20 +8,36 @@ interface ChampAvatarProps {
   banned?: boolean;
 }
 
-function toDDragonKey(name: string, hint?: string): string {
+const DDRAGON_OVERRIDES: Record<string, string> = {
+  "K'Sante": "KSante",
+  "Lee Sin": "LeeSin",
+  "Xin Zhao": "XinZhao",
+  "Aurelion Sol": "AurelionSol",
+  "Kai'Sa": "Kaisa",
+  "LeBlanc": "Leblanc",
+  "Tahm Kench": "TahmKench",
+  "Renata Glasc": "Renata",
+  "Wukong": "MonkeyKing",
+  "Jarvan IV": "JarvanIV",
+  "Bel'Veth": "Belveth",
+  "Cho'Gath": "Chogath",
+  "Kog'Maw": "KogMaw",
+  "Rek'Sai": "RekSai",
+  "Twisted Fate": "TwistedFate",
+  "Miss Fortune": "MissFortune",
+  "Dr. Mundo": "DrMundo",
+  "Kha'Zix": "Khazix",
+};
+
+export function toDDragonKey(name: string, hint?: string): string {
   if (hint && hint.trim()) return hint.trim();
-  const overrides: Record<string, string> = {
-    "K'Sante": "KSante",
-    "Lee Sin": "LeeSin",
-    "Xin Zhao": "XinZhao",
-    "Aurelion Sol": "AurelionSol",
-    "Kai'Sa": "Kaisa",
-    "LeBlanc": "Leblanc",
-    "Tahm Kench": "TahmKench",
-    "Renata Glasc": "Renata",
-  };
-  if (overrides[name]) return overrides[name];
+  if (DDRAGON_OVERRIDES[name]) return DDRAGON_OVERRIDES[name];
   return name.replace(/[^a-zA-Z0-9]/g, "");
+}
+
+export function getChampSplashUrl(name: string, hint?: string): string {
+  const key = toDDragonKey(name, hint);
+  return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_0.jpg`;
 }
 
 export const ChampAvatar: React.FC<ChampAvatarProps> = ({
