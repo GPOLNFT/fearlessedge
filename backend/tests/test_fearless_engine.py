@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from app.champion_meta import CHAMPION_META
 from app.draft_rules import validate_draft_state, validate_next_draft_action
 from app.fearless_engine import (
     DraftRuleError,
@@ -338,3 +339,12 @@ def test_grid_client_no_key_error():
     with pytest.raises(GridApiError):
         import asyncio
         asyncio.run(client.verify_connection())
+
+
+def test_champion_coverage_and_sample_download():
+    assert len(CHAMPION_META) >= 120
+    with TestClient(app) as client:
+        dl = client.get("/api/series/grid-c9-tl-bo5-01/download?data_mode=demo")
+        assert dl.status_code == 200
+        assert "attachment" in dl.headers.get("content-disposition", "")
+        assert "tournament-started-series" in dl.text

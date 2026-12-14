@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .draft_rules import validate_next_draft_action
@@ -70,6 +70,8 @@ def _load_dotenv_if_present() -> None:
 
 
 def _get_store(mode: DataMode) -> FearlessDataStore:
+    if mode == "demo" and not DEMO_STORE.series_by_id:
+        bootstrap_store()
     return LIVE_STORE if mode == "live" else DEMO_STORE
 
 
@@ -213,6 +215,25 @@ def get_series_raw_preview(
         "source_file": s.source_file,
         "lines": [],
     }
+
+
+@app.get("/api/series/{series_id}/download")
+def download_series_jsonl(
+    series_id: str,
+    data_mode: DataMode = Query(default="demo"),
+) -> PlainTextResponse:
+    s = _get_store(data_mode).series_by_id.get(series_id)
+    if not s or not s.source_file:
+        raise HTTPException(status_code=404, detail=f"Downloadable JSONL not found for '{series_id}'.")
+    safe_name = Path(s.source_file).name
+    fp = DATA_DIR / safe_name
+    if not fp.is_file():
+        raise HTTPException(status_code=404, detail=f"Source file '{safe_name}' missing on disk.")
+    return PlainTextResponse(
+        content=fp.read_text(encoding="utf-8"),
+        media_type="application/x-ndjson",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )
 
 
 @app.post("/api/draft/validate-action", response_model=DraftValidationResult)

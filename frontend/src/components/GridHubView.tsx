@@ -155,17 +155,27 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
             Uploaded matches are stored strictly in <strong>LIVE DATA</strong> mode and never mixed
             with synthetic demo data.
           </p>
-          <label className="btn btn-primary" style={{ cursor: "pointer" }}>
-            <FileJson size={15} />
-            {busy ? "Validating & Parsing..." : "Select .jsonl or .zip File"}
-            <input
-              type="file"
-              accept=".jsonl,.json,.zip"
-              onChange={handleUpload}
-              style={{ display: "none" }}
-              disabled={busy}
-            />
-          </label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <label className="btn btn-primary" style={{ cursor: "pointer" }}>
+              <FileJson size={15} />
+              {busy ? "Validating & Parsing..." : "Select .jsonl or .zip File"}
+              <input
+                type="file"
+                accept=".jsonl,.json,.zip"
+                onChange={handleUpload}
+                style={{ display: "none" }}
+                disabled={busy}
+              />
+            </label>
+            <a
+              className="btn"
+              href="/api/series/grid-c9-tl-bo5-01/download?data_mode=demo"
+              download="grid-c9-tl-bo5-01.jsonl"
+              style={{ textDecoration: "none" }}
+            >
+              Download Sample .jsonl
+            </a>
+          </div>
         </div>
 
         <div className="panel">
