@@ -834,6 +834,16 @@ export const App: React.FC = () => {
               </button>
             </div>
 
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => void handleLoadOfficialStarter()}
+              disabled={loadingStarter}
+              title="Stream official Cloud9 Kia .jsonl.zst pro matches into LIVE GRID DATA (no API key required)"
+            >
+              <CloudDownload size={13} />
+              {loadingStarter ? "Loading Live..." : "1-Click Cloud9 Live"}
+            </button>
+
             <div
               className={`provenance-pill ${dataMode === "demo" ? "is-demo" : "is-live"}`}
               data-testid="data-mode-banner"

@@ -23,7 +23,7 @@
 
 ## 30-Second Judge Quickstart (No API Key Needed)
 1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA · 10 Games / 8 Series` across 6 teams, e.g., 10 matchup games analyzed for C9 vs TL).
-2. **Switch to Real Pro Data in 1 Click:** Click **`LIVE GRID DATA`** in the top bar → click **`1-Click Load Official Cloud9 Matches (7 Games · No Key)`** (streams real `events_3000374_grid.jsonl.zst` & `events_2754509_grid.jsonl.zst` directly from Cloud9's official starter repo).
+2. **Switch to Real Pro Data in 1 Click:** Click **`1-Click Cloud9 Live`** in the top bar (streams real `events_3000374_grid.jsonl.zst` & `events_2754509_grid.jsonl.zst` directly from Cloud9's official starter repo with zero API keys).
 3. **Inspect All 4 Coaching Views + Raw Telemetry:**
    - **Draft Stage:** 20-step competitive pick/ban tracker, live 30s clock, `Copy Plan` button, and Heuristic Draft Edge bar.
    - **Pool Matrix:** Per-role remaining comfort counts (`TOP/JGL/MID/BOT/SUP`) and duo threats.
