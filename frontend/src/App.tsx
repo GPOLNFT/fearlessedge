@@ -420,9 +420,18 @@ export const App: React.FC = () => {
       {/* LEFT COLLAPSIBLE SIDEBAR & TOOL DRAWERS */}
       <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <div className="sidebar-brand-row">
-          <BrandLogo collapsed={sidebarCollapsed} />
+          <div
+            onClick={() => {
+              if (sidebarCollapsed) setSidebarCollapsed(false);
+            }}
+            style={{ cursor: sidebarCollapsed ? "pointer" : "default" }}
+            title={sidebarCollapsed ? "Expand sidebar" : undefined}
+          >
+            <BrandLogo collapsed={sidebarCollapsed} />
+          </div>
           <button
-            className="icon-btn"
+            className="icon-btn sidebar-toggle-btn"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() =>
               mobileMenuOpen ? setMobileMenuOpen(false) : setSidebarCollapsed((c) => !c)
             }

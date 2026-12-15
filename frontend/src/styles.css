@@ -58,6 +58,27 @@ body {
   grid-template-columns: 78px minmax(0, 1fr);
 }
 
+.workstation.sidebar-collapsed .sidebar {
+  padding: 16px 10px;
+  align-items: center;
+}
+
+.workstation.sidebar-collapsed .sidebar-brand-row {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.workstation.sidebar-collapsed .brand-svg {
+  width: 38px;
+  height: 38px;
+}
+
+.workstation.sidebar-collapsed .sidebar-toggle-btn {
+  width: 36px;
+}
+
 .sidebar {
   background: var(--bg-surface);
   border-right: 1px solid var(--border);

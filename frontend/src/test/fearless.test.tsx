@@ -314,5 +314,13 @@ describe("App Data Modes & Empty Live State", () => {
       expect(screen.getByTestId("data-mode-banner")).toHaveTextContent("LIVE GRID / UPLOADED DATA");
       expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
     });
+
+    // Sidebar collapse & expand toggle must always remain accessible and toggle cleanly
+    const collapseBtn = screen.getByRole("button", { name: /Collapse sidebar/i });
+    fireEvent.click(collapseBtn);
+    const expandBtn = screen.getByRole("button", { name: /Expand sidebar/i });
+    expect(expandBtn).toBeInTheDocument();
+    fireEvent.click(expandBtn);
+    expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeInTheDocument();
   });
 });
