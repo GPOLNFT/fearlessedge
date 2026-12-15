@@ -34,6 +34,7 @@ from .models import (
     FearlessSimulationRequest,
     FearlessSimulationResponse,
     GridImportRequest,
+    LiveMacroRequest,
     MacroFingerprintResponse,
     ParsedSeries,
     ScoutingDossierResponse,
@@ -73,6 +74,28 @@ def _get_store(mode: DataMode) -> FearlessDataStore:
     if mode == "demo" and not DEMO_STORE.series_by_id:
         bootstrap_store()
     return LIVE_STORE if mode == "live" else DEMO_STORE
+
+
+def _resolve_store_for_request(
+    mode: DataMode,
+    live_series: Optional[List[ParsedSeries]] = None,
+) -> FearlessDataStore:
+    base = _get_store(mode)
+    if mode != "live" or not live_series:
+        return base
+    for s in live_series:
+        if s.is_synthetic:
+            raise HTTPException(
+                status_code=400,
+                detail="Synthetic demo series cannot be injected into LIVE mode.",
+            )
+    merged = FearlessDataStore("live")
+    for existing in base.series_by_id.values():
+        merged.add_series(existing)
+    for item in live_series:
+        LIVE_STORE.add_series(item)
+        merged.add_series(item)
+    return merged
 
 
 def _allowed_origins() -> List[str]:
@@ -263,7 +286,7 @@ def simulate_fearless(req: FearlessSimulationRequest) -> FearlessSimulationRespo
         raise HTTPException(
             status_code=400, detail="my_team_id and opponent_team_id must differ"
         )
-    store = _get_store(req.data_mode)
+    store = _resolve_store_for_request(req.data_mode, req.live_series)
     try:
         return simulate_fearless_draft(store, req)
     except MissingDataError as exc:
@@ -278,7 +301,7 @@ def build_scouting_dossier(req: FearlessSimulationRequest) -> ScoutingDossierRes
         raise HTTPException(
             status_code=400, detail="my_team_id and opponent_team_id must differ"
         )
-    store = _get_store(req.data_mode)
+    store = _resolve_store_for_request(req.data_mode, req.live_series)
     try:
         return generate_scouting_dossier(store, req)
     except MissingDataError as exc:
@@ -296,6 +319,26 @@ def get_macro_fingerprint(
         return compute_macro_fingerprint(store, team_id)
     except MissingDataError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/macro/{team_id}", response_model=MacroFingerprintResponse)
+def post_macro_fingerprint(
+    team_id: str, req: LiveMacroRequest
+) -> MacroFingerprintResponse:
+    store = _resolve_store_for_request(req.data_mode, req.live_series)
+    try:
+        return compute_macro_fingerprint(store, team_id)
+    except MissingDataError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/live/hydrate")
+def hydrate_live_session(req: LiveMacroRequest) -> Dict[str, object]:
+    store = _resolve_store_for_request("live", req.live_series)
+    return {
+        "teams": [t.model_dump() for t in store.list_teams()],
+        "series": [s.model_dump() for s in store.list_series()],
+    }
 
 
 @app.post("/api/upload-jsonl", response_model=ParsedSeries)
@@ -390,7 +433,7 @@ async def import_grid_series(req: GridImportRequest) -> ParsedSeries:
 
 @app.post("/api/report/export")
 def export_scouting_brief(req: FearlessSimulationRequest) -> Dict[str, object]:
-    store = _get_store(req.data_mode)
+    store = _resolve_store_for_request(req.data_mode, req.live_series)
     try:
         sim = simulate_fearless_draft(store, req)
         opp_macro = compute_macro_fingerprint(store, req.opponent_team_id)

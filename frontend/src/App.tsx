@@ -47,6 +47,27 @@ import { COMPETITIVE_DRAFT_ORDER, validateNextDraftAction } from "./utils/draftR
 
 type ActiveTab = "fearless" | "pools" | "dossier" | "macro" | "grid" | "guide";
 
+const LIVE_CACHE_KEY = "fearlessedge_live_series_v1";
+
+function readCachedLiveSeries(): ParsedSeries[] {
+  try {
+    const raw = sessionStorage.getItem(LIVE_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ParsedSeries[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedLiveSeries(list: ParsedSeries[]) {
+  try {
+    sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export const App: React.FC = () => {
   const [dataMode, setDataMode] = useState<DataMode>("demo");
   const [activeTab, setActiveTab] = useState<ActiveTab>("fearless");
@@ -60,6 +81,7 @@ export const App: React.FC = () => {
 
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [seriesList, setSeriesList] = useState<ParsedSeries[]>([]);
+  const [liveSeriesCache, setLiveSeriesCache] = useState<ParsedSeries[]>(() => readCachedLiveSeries());
 
   const [myTeamId, setMyTeamId] = useState<string>("C9");
   const [oppTeamId, setOppTeamId] = useState<string>("TL");
@@ -113,12 +135,25 @@ export const App: React.FC = () => {
   );
 
   const loadModeData = useCallback(
-    async (targetMode: DataMode) => {
+    async (targetMode: DataMode, overrideLiveCache?: ParsedSeries[]) => {
+      setSimResult(null);
+      setDossier(null);
+      setMyMacro(null);
+      setOppMacro(null);
       try {
-        const [tList, sList] = await Promise.all([
-          api.listTeams(targetMode),
-          api.listSeries(targetMode),
-        ]);
+        const activeCache = overrideLiveCache ?? liveSeriesCache;
+        let tList: TeamSummary[] = [];
+        let sList: ParsedSeries[] = [];
+        if (targetMode === "live" && activeCache.length > 0) {
+          const hydrated = await api.hydrateLive(activeCache);
+          tList = hydrated.teams;
+          sList = hydrated.series;
+        } else {
+          [tList, sList] = await Promise.all([
+            api.listTeams(targetMode),
+            api.listSeries(targetMode),
+          ]);
+        }
         setTeams(tList);
         setSeriesList(sList);
         setError(null);
@@ -134,10 +169,6 @@ export const App: React.FC = () => {
           setOppTeamId(nextOpp);
           autoSeedPriorGames(nextMy, nextOpp, sList);
         } else {
-          setSimResult(null);
-          setDossier(null);
-          setMyMacro(null);
-          setOppMacro(null);
           setPriorGames([]);
           clearCurrentGameDraft();
         }
@@ -145,7 +176,7 @@ export const App: React.FC = () => {
         setError(err instanceof Error ? err.message : "Failed to load FearlessEdge dataset");
       }
     },
-    [myTeamId, oppTeamId, autoSeedPriorGames, clearCurrentGameDraft]
+    [myTeamId, oppTeamId, liveSeriesCache, autoSeedPriorGames, clearCurrentGameDraft]
   );
 
   useEffect(() => {
@@ -169,6 +200,7 @@ export const App: React.FC = () => {
       current_blue_picks: currentBluePicks,
       current_red_picks: currentRedPicks,
       active_draft_step: Math.min(20, activeStep),
+      live_series: dataMode === "live" ? liveSeriesCache : undefined,
     }),
     [
       dataMode,
@@ -183,6 +215,7 @@ export const App: React.FC = () => {
       currentBluePicks,
       currentRedPicks,
       activeStep,
+      liveSeriesCache,
     ]
   );
 
@@ -220,7 +253,10 @@ export const App: React.FC = () => {
     if (!validTeams) return;
 
     let cancelled = false;
-    Promise.all([api.getMacro(myTeamId, dataMode), api.getMacro(oppTeamId, dataMode)])
+    Promise.all([
+      api.getMacro(myTeamId, dataMode, liveSeriesCache),
+      api.getMacro(oppTeamId, dataMode, liveSeriesCache),
+    ])
       .then(([m1, m2]) => {
         if (!cancelled) {
           setMyMacro(m1);
@@ -233,7 +269,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [dataMode, teams, myTeamId, oppTeamId]);
+  }, [dataMode, teams, myTeamId, oppTeamId, liveSeriesCache]);
 
   const handleExecuteStageAction = useCallback(
     (champion: string, role?: Role) => {
@@ -371,12 +407,18 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDataUpdated = async (switchToLive?: boolean) => {
+  const handleDataUpdated = async (switchToLive?: boolean, addedSeries?: ParsedSeries) => {
+    let nextCache = liveSeriesCache;
+    if (addedSeries && !addedSeries.is_synthetic) {
+      nextCache = [addedSeries, ...liveSeriesCache.filter((s) => s.series_id !== addedSeries.series_id)];
+      setLiveSeriesCache(nextCache);
+      writeCachedLiveSeries(nextCache);
+    }
     if (switchToLive) {
       setDataMode("live");
-      await loadModeData("live");
+      await loadModeData("live", nextCache);
     } else {
-      await loadModeData(dataMode);
+      await loadModeData(dataMode, nextCache);
     }
   };
 

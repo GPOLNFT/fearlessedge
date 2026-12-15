@@ -533,3 +533,45 @@ def test_official_starter_zst_upload_and_draft_edge():
         assert sim_data["draft_edge"]["is_heuristic"] is True
         assert 35.0 <= sim_data["draft_edge"]["blue_edge_pct"] <= 65.0
         assert len(sim_data["how_to_win_insights"]) >= 1
+
+        # Simulate cold Vercel serverless worker where LIVE_STORE starts empty
+        LIVE_STORE.series_by_id.clear()
+        LIVE_STORE.team_names.clear()
+        hydrated = client.post(
+            "/api/live/hydrate",
+            json={"data_mode": "live", "live_series": [body]},
+        )
+        assert hydrated.status_code == 200
+        assert len(hydrated.json()["teams"]) == 2
+
+        LIVE_STORE.series_by_id.clear()
+        LIVE_STORE.team_names.clear()
+        stateless_sim = client.post(
+            "/api/simulate/fearless",
+            json={
+                "data_mode": "live",
+                "my_team_id": "47351",
+                "opponent_team_id": "340",
+                "series_format": "Bo3",
+                "fearless_mode": "hard",
+                "current_game_number": 2,
+                "prior_games": body["games"],
+                "live_series": [body],
+            },
+        )
+        assert stateless_sim.status_code == 200
+
+        stateless_macro = client.post(
+            "/api/macro/47351",
+            json={"data_mode": "live", "live_series": [body]},
+        )
+        assert stateless_macro.status_code == 200
+        assert stateless_macro.json()["team_name"] == "Cloud9 Kia"
+
+        # Reject synthetic series injection into LIVE mode
+        synthetic_body = dict(body, is_synthetic=True)
+        rejected = client.post(
+            "/api/live/hydrate",
+            json={"data_mode": "live", "live_series": [synthetic_body]},
+        )
+        assert rejected.status_code == 400

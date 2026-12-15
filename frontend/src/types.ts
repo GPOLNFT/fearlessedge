@@ -194,6 +194,7 @@ export interface FearlessSimulationRequest {
   current_blue_picks: DraftPick[];
   current_red_picks: DraftPick[];
   active_draft_step: number;
+  live_series?: ParsedSeries[];
 }
 
 export interface FearlessSimulationResponse {

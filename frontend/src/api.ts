@@ -79,10 +79,23 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getMacro: (teamId: string, dataMode: DataMode) =>
-    reqJson<MacroFingerprintResponse>(
-      `${BASE}/macro/${encodeURIComponent(teamId)}?data_mode=${encodeURIComponent(dataMode)}`
-    ),
+  getMacro: (teamId: string, dataMode: DataMode, liveSeries?: ParsedSeries[]) =>
+    dataMode === "live" && liveSeries && liveSeries.length > 0
+      ? reqJson<MacroFingerprintResponse>(`${BASE}/macro/${encodeURIComponent(teamId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data_mode: "live", live_series: liveSeries }),
+        })
+      : reqJson<MacroFingerprintResponse>(
+          `${BASE}/macro/${encodeURIComponent(teamId)}?data_mode=${encodeURIComponent(dataMode)}`
+        ),
+
+  hydrateLive: (liveSeries: ParsedSeries[]) =>
+    reqJson<{ teams: TeamSummary[]; series: ParsedSeries[] }>(`${BASE}/live/hydrate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data_mode: "live", live_series: liveSeries }),
+    }),
 
   uploadJsonl: async (file: File): Promise<ParsedSeries> => {
     const fd = new FormData();

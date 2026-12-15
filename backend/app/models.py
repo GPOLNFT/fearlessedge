@@ -249,6 +249,12 @@ class FearlessSimulationRequest(BaseModel):
     current_blue_picks: List[DraftPick] = Field(default_factory=list)
     current_red_picks: List[DraftPick] = Field(default_factory=list)
     active_draft_step: int = Field(default=0, ge=0, le=20)
+    live_series: List[ParsedSeries] = Field(default_factory=list)
+
+
+class LiveMacroRequest(BaseModel):
+    data_mode: DataMode = "live"
+    live_series: List[ParsedSeries] = Field(default_factory=list)
 
 
 class FearlessSimulationResponse(BaseModel):

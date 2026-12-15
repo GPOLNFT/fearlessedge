@@ -14,7 +14,7 @@ import { DataMode, GridSeriesItem, GridStatus, ParsedSeries } from "../types";
 interface GridHubViewProps {
   dataMode: DataMode;
   seriesList: ParsedSeries[];
-  onDataUpdated: (switchToLive?: boolean) => Promise<void>;
+  onDataUpdated: (switchToLive?: boolean, addedSeries?: ParsedSeries) => Promise<void>;
   onLoadSeriesIntoSimulator: (series: ParsedSeries) => void;
 }
 
@@ -53,7 +53,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setStatusMsg(null);
     try {
       const parsed = await api.uploadJsonl(file);
-      await onDataUpdated(true);
+      await onDataUpdated(true, parsed);
       await refreshGridStatus();
       setStatusMsg(
         `Imported live match '${parsed.series_id}' (${parsed.blue_team_name} vs ${parsed.red_team_name}, ${parsed.games.length} games) into LIVE DATA store.`
@@ -104,7 +104,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     setStatusMsg(null);
     try {
       const parsed = await api.importGridSeries(seriesId);
-      await onDataUpdated(true);
+      await onDataUpdated(true, parsed);
       await refreshGridStatus();
       setStatusMsg(
         `Downloaded & parsed real GRID series ${parsed.series_id} (${parsed.games.length} games) into LIVE DATA mode.`
