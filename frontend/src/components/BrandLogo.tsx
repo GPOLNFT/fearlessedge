@@ -7,50 +7,47 @@ interface BrandLogoProps {
 export const BrandLogo: React.FC<BrandLogoProps> = ({ collapsed = false }) => (
   <div className="brand-lockup">
     <svg
-      width="42"
-      height="42"
-      viewBox="0 0 44 44"
+      width="50"
+      height="50"
+      viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className="brand-svg"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="feBg" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0f172a" />
-          <stop offset="100%" stopColor="#060911" />
+        <linearGradient id="feBg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#162033" />
+          <stop offset="100%" stopColor="#0B0E14" />
         </linearGradient>
-        <linearGradient id="feEdge" x1="8" y1="6" x2="36" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="55%" stopColor="#0ea5e9" />
-          <stop offset="100%" stopColor="#2563eb" />
+        <linearGradient id="feEdge" x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="60%" stopColor="#0EA5E9" />
+          <stop offset="100%" stopColor="#3B82F6" />
         </linearGradient>
-        <linearGradient id="feGold" x1="20" y1="12" x2="34" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#fde047" />
-          <stop offset="100%" stopColor="#eab308" />
+        <linearGradient id="feGold" x1="22" y1="14" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#EAB308" />
         </linearGradient>
       </defs>
-      {/* Outer Hextech Shield */}
       <path
-        d="M22 3L38 10V23.5C38 32.2 31.1 38.6 22 41C12.9 38.6 6 32.2 6 23.5V10L22 3Z"
+        d="M24 3L42 11V25.5C42 35.1 34.3 42.1 24 45C13.7 42.1 6 35.1 6 25.5V11L24 3Z"
         fill="url(#feBg)"
         stroke="url(#feEdge)"
-        strokeWidth="2"
+        strokeWidth="2.2"
       />
-      {/* Sharp Blade / F-Edge Geometry */}
       <path
-        d="M15 13H29L26 17.5H19.5V20.8H25L22.5 25H19.5V31.5L15 29V13Z"
+        d="M16 14H32L28.5 19H21V22.8H27L24.2 27.5H21V34.5L16 31.8V14Z"
         fill="url(#feEdge)"
       />
-      {/* Fearless Lock Accent */}
-      <path d="M27.5 20.5L32 23.5L26 32.5L23.5 29.5L27.5 20.5Z" fill="url(#feGold)" />
+      <path d="M29.8 22.2L34.8 25.5L28.2 35.5L25.4 32L29.8 22.2Z" fill="url(#feGold)" />
     </svg>
     {!collapsed && (
       <div className="brand-wordmark">
         <div className="brand-name">
           Fearless<span className="brand-accent">Edge</span>
         </div>
-        <div className="brand-sub">PRO DRAFT WORKSTATION</div>
+        <div className="brand-sub">FEARLESS DRAFT ASSISTANT</div>
       </div>
     )}
   </div>

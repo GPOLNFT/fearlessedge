@@ -703,9 +703,9 @@ export const App: React.FC = () => {
 
       {/* MAIN FOCUSED WORKSPACE */}
       <main className="main-stage">
-        {/* Slim Single-Row Header */}
-        <header className="slim-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {/* Hero Top Header with 1-Sentence Clarity */}
+        <header className="hero-topbar">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button
               className="icon-btn mobile-menu-btn"
               onClick={() => setMobileMenuOpen(true)}
@@ -714,6 +714,12 @@ export const App: React.FC = () => {
               <Menu size={16} />
             </button>
 
+            <p className="hero-oneliner">
+              <strong>Track locked Bo3/Bo5 picks</strong> and find your next ban or pick in 30 seconds.
+            </p>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div className="mode-switcher" role="group" aria-label="Data mode selection">
               <button
                 className={`mode-btn demo ${dataMode === "demo" ? "active" : ""}`}
@@ -745,31 +751,31 @@ export const App: React.FC = () => {
               </strong>
               {simResult?.provenance && (
                 <span className="mono" style={{ opacity: 0.85 }}>
-                  · {simResult.provenance.matches_count}G · {simResult.provenance.confidence_level}
+                  · {simResult.provenance.matches_count}G
                 </span>
               )}
             </div>
-          </div>
 
-          {!liveEmpty && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button
-                className="btn btn-sm"
-                onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
-              >
-                <RotateCcw size={12} />
-                Reset
-              </button>
-              <button
-                className="btn btn-sm btn-primary"
-                onClick={handleExportBrief}
-                disabled={!simResult}
-              >
-                <Download size={12} />
-                Export JSON
-              </button>
-            </div>
-          )}
+            {!liveEmpty && (
+              <>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => autoSeedPriorGames(myTeamId, oppTeamId, seriesList)}
+                >
+                  <RotateCcw size={12} />
+                  Reset
+                </button>
+                <button
+                  className="btn btn-sm btn-primary"
+                  onClick={handleExportBrief}
+                  disabled={!simResult}
+                >
+                  <Download size={12} />
+                  Export
+                </button>
+              </>
+            )}
+          </div>
         </header>
 
         {error && <div className="alert-banner">{error}</div>}

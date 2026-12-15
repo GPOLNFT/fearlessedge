@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Pause, Play, RotateCcw, Shield, Sparkles } from "lucide-react";
+import { AlertTriangle, Info, Pause, Play, RotateCcw, Shield, Sparkles } from "lucide-react";
 import {
   CompAnalysis,
   DraftPick,
@@ -38,14 +38,13 @@ const CompMeter: React.FC<{ label: string; comp: CompAnalysis; accent: string }>
 }) => (
   <div
     style={{
-      background: "rgba(5, 7, 12, 0.72)",
-      border: "1px solid var(--border)",
-      borderRadius: 8,
-      padding: "7px 9px",
+      background: "rgba(11, 14, 20, 0.72)",
+      borderRadius: 10,
+      padding: "10px 12px",
       marginTop: "auto",
     }}
   >
-    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginBottom: 5 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 6 }}>
       <strong style={{ color: accent }}>
         {label} ({comp.picks_count}/5)
       </strong>
@@ -53,25 +52,25 @@ const CompMeter: React.FC<{ label: string; comp: CompAnalysis; accent: string }>
         AD {comp.ad_count} · AP {comp.ap_count} · MIX {comp.mixed_count}
       </span>
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, fontSize: 9.5 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, fontSize: 10.5 }}>
       {[
         ["Engage", comp.engage_score],
-        ["Front", comp.frontline_score],
+        ["Frontline", comp.frontline_score],
         ["Wave", comp.waveclear_score],
       ].map(([k, val]) => (
         <div key={String(k)}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
             <span style={{ color: "var(--text-muted)" }}>{k}</span>
             <span className="mono">{val}%</span>
           </div>
-          <div className="bar-track" style={{ height: 4 }}>
+          <div className="bar-track" style={{ height: 5 }}>
             <div className="bar-fill" style={{ width: `${val}%` }} />
           </div>
         </div>
       ))}
     </div>
     {comp.warnings.length > 0 && (
-      <div style={{ marginTop: 5, fontSize: 10, color: "#fda4af" }}>
+      <div style={{ marginTop: 6, fontSize: 11, color: "#fda4af" }}>
         ⚠ {comp.warnings[0]}
       </div>
     )}
@@ -168,7 +167,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const redBans = currentBans.filter((_, i) => i % 2 === 1).slice(0, 5);
   const advice = simResult.draft_step_advice;
 
-  const radius = 21;
+  const radius = 24;
   const circumference = 2 * Math.PI * radius;
   const ringOffset = circumference * (1 - secondsLeft / STAGE_SECONDS);
   const urgentClock = secondsLeft <= 8 && timerRunning && activeStep < 20;
@@ -177,30 +176,29 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
     <>
       {stageNotice && (
         <div className="alert-banner" role="alert">
-          <AlertTriangle size={15} />
+          <AlertTriangle size={16} />
           <span>{stageNotice}</span>
         </div>
       )}
 
-      {/* Focused Single-Screen LCK Broadcast Stage */}
-      <div className="panel" style={{ padding: "14px 16px" }}>
-        <div className="panel-header" style={{ marginBottom: 11 }}>
+      <div className="panel">
+        <div className="panel-header">
           <h3 className="panel-title">
-            <Sparkles size={15} color="var(--c9-cyan)" />
-            Game {currentGameNumber} · {fearlessMode.toUpperCase()} FEARLESS
-            <span className="conf-pill mono">{simResult.total_locked_count} LOCKED</span>
+            <Sparkles size={16} color="var(--c9-cyan)" />
+            Game {currentGameNumber} · {fearlessMode.toUpperCase()} Fearless
+            <span className="conf-pill mono">{simResult.total_locked_count} Locked</span>
           </h3>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <button
               className={`btn btn-sm ${timerRunning ? "btn-gold" : ""}`}
               onClick={handleToggleTimer}
               disabled={activeStep >= 20}
             >
-              {timerRunning ? <Pause size={12} /> : <Play size={12} />}
+              {timerRunning ? <Pause size={13} /> : <Play size={13} />}
               {timerRunning ? "Pause 30s Clock" : "Start 30s Clock"}
             </button>
             <button className="btn btn-sm" onClick={onUndoStage} disabled={activeStep === 0}>
-              <RotateCcw size={12} />
+              <RotateCcw size={13} />
               Undo
             </button>
             <button className="btn btn-sm" onClick={onClearStage}>
@@ -208,8 +206,8 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
             </button>
             {onOpenPoolMatrix && (
               <button className="btn btn-sm" onClick={onOpenPoolMatrix}>
-                <Shield size={12} />
-                Open Pool Matrix
+                <Shield size={13} />
+                Pool Matrix
               </button>
             )}
           </div>
@@ -218,19 +216,18 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
         <div className="stage-grid">
           {/* BLUE SIDE */}
           <div className="stage-side blue">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 9 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span className="team-crest blue">{blueTeamId}</span>
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#bfdbfe" }}>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: "#bfdbfe" }}>
                     {blueTeamLabel}
                   </div>
-                  <div style={{ fontSize: 9.5, color: "var(--text-muted)" }}>
-                    BLUE · {mySide === "BLUE" ? "YOU" : "OPP"}
+                  <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                    Blue Side · {mySide === "BLUE" ? "You" : "Opponent"}
                   </div>
                 </div>
               </div>
-              <span className="conf-pill mono">BANS</span>
             </div>
 
             <div className="ban-slots">
@@ -244,13 +241,13 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                     className={`ban-box ${champ ? "filled" : ""} ${isNextBan ? "active-ban" : ""}`}
                     title={champ ? `Blue Ban: ${champ}` : `Blue Ban ${idx + 1}`}
                   >
-                    {champ ? <ChampAvatar name={champ} size={34} banned /> : `B${idx + 1}`}
+                    {champ ? <ChampAvatar name={champ} size={38} banned /> : `B${idx + 1}`}
                   </div>
                 );
               })}
             </div>
 
-            <div style={{ marginBottom: 8 }}>
+            <div style={{ marginBottom: 10 }}>
               {Array.from({ length: 5 }, (_, idx) => {
                 const pick = currentBluePicks[idx];
                 const isNextPick =
@@ -275,34 +272,34 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                         zIndex: 1,
                         display: "flex",
                         alignItems: "center",
-                        gap: 8,
+                        gap: 10,
                         width: "100%",
                         justifyContent: "space-between",
                       }}
                     >
                       {pick ? (
                         <>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <ChampAvatar name={pick.champion} size={28} />
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <ChampAvatar name={pick.champion} size={34} />
                             <div>
-                              <div style={{ fontSize: 12.5, fontWeight: 700 }}>{pick.champion}</div>
-                              <div style={{ fontSize: 9.5, color: "#93c5fd" }}>
-                                {pick.role || "FLEX"} #{idx + 1}
+                              <div style={{ fontSize: 14, fontWeight: 700 }}>{pick.champion}</div>
+                              <div style={{ fontSize: 10.5, color: "#93c5fd" }}>
+                                {pick.role || "FLEX"} · Pick {idx + 1}
                               </div>
                             </div>
                           </div>
                           <span className="role-tag">
-                            <RoleIcon role={slotRole} size={11} />
+                            <RoleIcon role={slotRole} size={12} />
                             {slotRole}
                           </span>
                         </>
                       ) : (
                         <>
-                          <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>
-                            {isNextPick ? "ACTIVE PICK" : `Pick ${idx + 1}`}
+                          <span style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
+                            {isNextPick ? "Active Pick" : `Pick ${idx + 1}`}
                           </span>
                           <span style={{ color: "var(--text-muted)", opacity: 0.45 }}>
-                            <RoleIcon role={slotRole} size={13} />
+                            <RoleIcon role={slotRole} size={14} />
                           </span>
                         </>
                       )}
@@ -323,17 +320,24 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  marginBottom: 8,
-                  gap: 10,
+                  marginBottom: 10,
+                  gap: 12,
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 10, color: "var(--c9-cyan)", fontWeight: 800, letterSpacing: "0.06em" }}>
+                  <div style={{ fontSize: 11, color: "var(--c9-cyan)", fontWeight: 700, letterSpacing: "0.05em" }}>
                     {advice
-                      ? `${advice.phase.toUpperCase()} · ${Math.min(20, activeStep + 1)}/20`
+                      ? `${advice.phase.toUpperCase()} · STEP ${Math.min(20, activeStep + 1)}/20`
                       : "STAGE"}
                   </div>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, marginTop: 2 }}>
+                  <div
+                    style={{
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontSize: 17,
+                      fontWeight: 700,
+                      marginTop: 2,
+                    }}
+                  >
                     {advice?.label || "Draft Ready"}
                   </div>
                 </div>
@@ -343,22 +347,22 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   data-testid="stage-timer"
                 >
                   <svg
-                    width="54"
-                    height="54"
-                    viewBox="0 0 54 54"
+                    width="60"
+                    height="60"
+                    viewBox="0 0 60 60"
                     style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}
                   >
                     <circle
-                      cx="27"
-                      cy="27"
+                      cx="30"
+                      cy="30"
                       r={radius}
-                      fill="rgba(5, 7, 12, 0.85)"
-                      stroke="rgba(255,255,255,0.1)"
+                      fill="rgba(11, 14, 20, 0.85)"
+                      stroke="rgba(255,255,255,0.08)"
                       strokeWidth="3.5"
                     />
                     <circle
-                      cx="27"
-                      cy="27"
+                      cx="30"
+                      cy="30"
                       r={radius}
                       fill="none"
                       stroke={urgentClock ? "#f43f5e" : "#38bdf8"}
@@ -373,50 +377,43 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 </div>
               </div>
 
-              <div className="bar-track" style={{ marginBottom: 10, height: 4 }}>
+              <div className="bar-track" style={{ marginBottom: 14, height: 5 }}>
                 <div className="bar-fill" style={{ width: `${(activeStep / 20) * 100}%` }} />
               </div>
 
-              {advice?.fallback_note && (
-                <div className="alert-banner warn" style={{ fontSize: 11, padding: "6px 9px" }}>
-                  {advice.fallback_note}
-                </div>
-              )}
-
-              {/* Clean, Scannable Telemetry Recommendations (No prose clutter!) */}
-              {advice?.recommendations.slice(0, 4).map((rec, i) => {
+              {/* Lush, Clean Coach Recommendations */}
+              {advice?.recommendations.slice(0, 3).map((rec, i) => {
                 const isOpen = expandedRecIdx === i;
                 return (
                   <div key={`${rec.champion}-${rec.target_role}-${i}`} className="rec-item">
                     <div className="rec-top">
-                      <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-                        <ChampAvatar name={rec.champion} ddragon={rec.ddragon} size={26} />
+                      <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                        <ChampAvatar name={rec.champion} ddragon={rec.ddragon} size={38} />
                         <div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                            <strong style={{ fontSize: 12.5 }}>{rec.champion}</strong>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <strong style={{ fontSize: 14.5 }}>{rec.champion}</strong>
                             <span className="role-tag">
-                              <RoleIcon role={rec.target_role} size={10} />
+                              <RoleIcon role={rec.target_role} size={11} />
                               {rec.target_role}
                             </span>
-                            <span className="conf-pill">{rec.confidence}</span>
                           </div>
-                          <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
+                          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                             {advice?.action === "BAN"
-                              ? `Removes ${rec.comfort_share_removed_pct}% of ${rec.target_player}'s pool`
-                              : `Strong ${rec.target_role} pick for ${rec.target_player}`}{" "}
+                              ? `Strips ${rec.comfort_share_removed_pct}% of ${rec.target_player}'s pool`
+                              : `Top ${rec.target_role} fit for ${rec.target_player}`}{" "}
                             <span className="mono" style={{ color: "var(--text-muted)" }}>
-                              ({rec.sample_size}G · {rec.smoothed_win_rate}% WR)
+                              · {rec.sample_size}G, {rec.smoothed_win_rate}% WR
                             </span>
                           </div>
                         </div>
                       </div>
-                      <div style={{ display: "flex", gap: 5 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <button
-                          className="btn btn-sm"
+                          className="icon-btn"
                           onClick={() => setExpandedRecIdx(isOpen ? null : i)}
-                          title="Inspect evidence & alternatives"
+                          title={`Details (${rec.confidence} confidence · ${rec.basis})`}
                         >
-                          Why?
+                          <Info size={14} />
                         </button>
                         <button
                           className={`btn btn-sm ${advice.action === "BAN" ? "btn-gold" : "btn-primary"}`}
@@ -429,16 +426,19 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                     {isOpen && (
                       <div
                         style={{
-                          marginTop: 6,
-                          paddingTop: 6,
+                          marginTop: 8,
+                          paddingTop: 8,
                           borderTop: "1px solid var(--border)",
-                          fontSize: 11,
+                          fontSize: 11.5,
                           color: "var(--text-secondary)",
-                          lineHeight: 1.45,
+                          lineHeight: 1.5,
                         }}
                       >
-                        <div>{rec.reason}</div>
                         <div>
+                          <span className="conf-pill">{rec.confidence}</span>{" "}
+                          <span className="basis-pill">{rec.basis.toUpperCase()}</span> {rec.reason}
+                        </div>
+                        <div style={{ marginTop: 3 }}>
                           <strong>Evidence:</strong> {rec.evidence_summary}
                         </div>
                         <div>
@@ -452,9 +452,9 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
               })}
 
               {(!advice || advice.recommendations.length === 0) && (
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", padding: "8px 0" }}>
+                <div style={{ fontSize: 13, color: "var(--text-secondary)", padding: "10px 0" }}>
                   {activeStep >= 20
-                    ? "Draft complete (20/20)."
+                    ? "Draft complete (20/20). Open G1–G5 Dossier to print your coach brief."
                     : "No recommendations available for this turn."}
                 </div>
               )}
@@ -463,34 +463,33 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
             <div
               style={{
                 borderTop: "1px solid var(--border)",
-                paddingTop: 7,
-                marginTop: 6,
-                fontSize: 10,
+                paddingTop: 9,
+                marginTop: 8,
+                fontSize: 11,
                 color: "var(--text-muted)",
                 display: "flex",
                 justifyContent: "space-between",
               }}
             >
-              <span>Heuristic scores ≠ win probability</span>
-              <span>0s: Auto-{advice?.action === "BAN" ? "Ban" : "Pick"} #1</span>
+              <span>Zero AI credits · Instant stage solver</span>
+              <span>Timeout: Auto-{advice?.action === "BAN" ? "Ban" : "Pick"} #1</span>
             </div>
           </div>
 
           {/* RED SIDE */}
           <div className="stage-side red">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 9 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span className="team-crest red">{redTeamId}</span>
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#fecdd3" }}>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: "#fecdd3" }}>
                     {redTeamLabel}
                   </div>
-                  <div style={{ fontSize: 9.5, color: "var(--text-muted)" }}>
-                    RED · {mySide === "RED" ? "YOU" : "OPP"}
+                  <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                    Red Side · {mySide === "RED" ? "You" : "Opponent"}
                   </div>
                 </div>
               </div>
-              <span className="conf-pill mono">BANS</span>
             </div>
 
             <div className="ban-slots">
@@ -504,13 +503,13 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                     className={`ban-box ${champ ? "filled" : ""} ${isNextBan ? "active-ban" : ""}`}
                     title={champ ? `Red Ban: ${champ}` : `Red Ban ${idx + 1}`}
                   >
-                    {champ ? <ChampAvatar name={champ} size={34} banned /> : `R${idx + 1}`}
+                    {champ ? <ChampAvatar name={champ} size={38} banned /> : `R${idx + 1}`}
                   </div>
                 );
               })}
             </div>
 
-            <div style={{ marginBottom: 8 }}>
+            <div style={{ marginBottom: 10 }}>
               {Array.from({ length: 5 }, (_, idx) => {
                 const pick = currentRedPicks[idx];
                 const isNextPick =
@@ -535,34 +534,34 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                         zIndex: 1,
                         display: "flex",
                         alignItems: "center",
-                        gap: 8,
+                        gap: 10,
                         width: "100%",
                         justifyContent: "space-between",
                       }}
                     >
                       {pick ? (
                         <>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <ChampAvatar name={pick.champion} size={28} />
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <ChampAvatar name={pick.champion} size={34} />
                             <div>
-                              <div style={{ fontSize: 12.5, fontWeight: 700 }}>{pick.champion}</div>
-                              <div style={{ fontSize: 9.5, color: "#fda4af" }}>
-                                {pick.role || "FLEX"} #{idx + 1}
+                              <div style={{ fontSize: 14, fontWeight: 700 }}>{pick.champion}</div>
+                              <div style={{ fontSize: 10.5, color: "#fda4af" }}>
+                                {pick.role || "FLEX"} · Pick {idx + 1}
                               </div>
                             </div>
                           </div>
                           <span className="role-tag">
-                            <RoleIcon role={slotRole} size={11} />
+                            <RoleIcon role={slotRole} size={12} />
                             {slotRole}
                           </span>
                         </>
                       ) : (
                         <>
-                          <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>
-                            {isNextPick ? "ACTIVE PICK" : `Pick ${idx + 1}`}
+                          <span style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
+                            {isNextPick ? "Active Pick" : `Pick ${idx + 1}`}
                           </span>
                           <span style={{ color: "var(--text-muted)", opacity: 0.45 }}>
-                            <RoleIcon role={slotRole} size={13} />
+                            <RoleIcon role={slotRole} size={14} />
                           </span>
                         </>
                       )}
