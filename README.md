@@ -21,7 +21,7 @@ In Fearless Draft Games 3–5, 20 to 40 champions are permanently locked out, an
 ---
 
 ## Data Modes: Demo vs. Live
-- **`DEMO / SYNTHETIC DATA`:** Instant offline-ready experience using 8 seeded GRID-format sample series (`backend/data/`) so anyone can test the full workflow immediately. Clearly labeled synthetic.
+- **`DEMO / SYNTHETIC DATA`:** Instant offline-ready experience using 8 seeded GRID-format sample series (`backend/data/`) covering 6 pro teams (showing e.g. `10 Games / 8 Series` when inspecting Cloud9 vs Team Liquid). Clearly labeled synthetic.
 - **`LIVE GRID DATA`:** Uses real **`.jsonl.zst`** match archives from Cloud9's official starter repository ([`stl-hackathon-2026-grid-starter`](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol)), user-uploaded `.jsonl`/`.zip` files, or live `GRID_API_KEY` queries (`backend/.env`). Never mixes or fakes live data.
 
 ### 30-Second LIVE Mode Test with Real Cloud9 Kia Data (No API Key Needed)

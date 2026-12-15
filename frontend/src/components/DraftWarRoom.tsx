@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Info, Pause, Play, RotateCcw, Shield, Sparkles } from "lucide-react";
+import { AlertTriangle, Database, FileText, Info, Pause, Play, Radar, RotateCcw, Shield, Sparkles } from "lucide-react";
 import {
   CompAnalysis,
   DraftPick,
@@ -26,6 +26,9 @@ interface DraftWarRoomProps {
   onUndoStage: () => void;
   onClearStage: () => void;
   onOpenPoolMatrix?: () => void;
+  onOpenDossier?: () => void;
+  onOpenMacro?: () => void;
+  onOpenGrid?: () => void;
 }
 
 const STAGE_SECONDS = 30;
@@ -92,6 +95,9 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   onUndoStage,
   onClearStage,
   onOpenPoolMatrix,
+  onOpenDossier,
+  onOpenMacro,
+  onOpenGrid,
 }) => {
   const [timerRunning, setTimerRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(STAGE_SECONDS);
@@ -208,6 +214,24 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
               <button className="btn btn-sm" onClick={onOpenPoolMatrix}>
                 <Shield size={13} />
                 Pool Matrix
+              </button>
+            )}
+            {onOpenDossier && (
+              <button className="btn btn-sm" onClick={onOpenDossier}>
+                <FileText size={13} />
+                Dossier / PDF
+              </button>
+            )}
+            {onOpenMacro && (
+              <button className="btn btn-sm" onClick={onOpenMacro}>
+                <Radar size={13} />
+                Macro Map
+              </button>
+            )}
+            {onOpenGrid && (
+              <button className="btn btn-sm" onClick={onOpenGrid}>
+                <Database size={13} />
+                Upload .zst
               </button>
             )}
           </div>

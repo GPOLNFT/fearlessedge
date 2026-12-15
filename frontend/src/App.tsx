@@ -802,16 +802,16 @@ export const App: React.FC = () => {
               data-testid="data-mode-banner"
               title={
                 dataMode === "demo"
-                  ? "Synthetic GRID-schema sample datasets — NOT real pro match stats."
-                  : "Live GRID / Uploaded JSONL data only — zero synthetic fallback."
+                  ? `Synthetic demo dataset: ${simResult?.provenance.matches_count ?? 0} analyzed games for this matchup across ${seriesList.length} seeded series files — NOT real pro match stats.`
+                  : `Live GRID / Uploaded data: ${simResult?.provenance.matches_count ?? 0} matchup games across ${seriesList.length} imported series — zero synthetic fallback.`
               }
             >
               <strong>
                 {dataMode === "demo" ? "DEMO / SYNTHETIC DATA" : "LIVE GRID / UPLOADED DATA"}
               </strong>
               {simResult?.provenance && (
-                <span className="mono" style={{ opacity: 0.85 }}>
-                  · {simResult.provenance.matches_count}G
+                <span className="mono" style={{ opacity: 0.9 }}>
+                  · {simResult.provenance.matches_count} Games / {seriesList.length} Series
                 </span>
               )}
             </div>
@@ -885,6 +885,9 @@ export const App: React.FC = () => {
                 onUndoStage={handleUndoStage}
                 onClearStage={clearCurrentGameDraft}
                 onOpenPoolMatrix={() => setActiveTab("pools")}
+                onOpenDossier={() => setActiveTab("dossier")}
+                onOpenMacro={() => setActiveTab("macro")}
+                onOpenGrid={() => setActiveTab("grid")}
               />
             )}
 
