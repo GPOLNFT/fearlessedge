@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CloudDownload,
   Database,
   Download,
   FileText,
@@ -103,6 +104,7 @@ export const App: React.FC = () => {
   const [myMacro, setMyMacro] = useState<MacroFingerprintResponse | null>(null);
   const [oppMacro, setOppMacro] = useState<MacroFingerprintResponse | null>(null);
   const [stageNotice, setStageNotice] = useState<string | null>(null);
+  const [loadingStarter, setLoadingStarter] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const clearCurrentGameDraft = useCallback(() => {
@@ -123,8 +125,9 @@ export const App: React.FC = () => {
         ) || allSeries[0];
 
       if (match) {
+        setSeriesFormat(match.format);
         setPriorGames(match.games);
-        setCurrentGameNumber(Math.min(5, Math.max(1, Math.min(3, match.games.length))));
+        setCurrentGameNumber(Math.min(5, Math.max(1, match.games.length)));
       } else {
         setPriorGames([]);
         setCurrentGameNumber(1);
@@ -163,8 +166,9 @@ export const App: React.FC = () => {
             tList.some((t) => t.team_id === myTeamId) &&
             tList.some((t) => t.team_id === oppTeamId) &&
             myTeamId !== oppTeamId;
-          const nextMy = hasCurrentPair ? myTeamId : tList[0].team_id;
-          const nextOpp = hasCurrentPair ? oppTeamId : tList[1].team_id;
+          const leadSeries = sList[0];
+          const nextMy = hasCurrentPair ? myTeamId : leadSeries?.blue_team_id || tList[0].team_id;
+          const nextOpp = hasCurrentPair ? oppTeamId : leadSeries?.red_team_id || tList[1].team_id;
           setMyTeamId(nextMy);
           setOppTeamId(nextOpp);
           autoSeedPriorGames(nextMy, nextOpp, sList);
@@ -425,6 +429,22 @@ export const App: React.FC = () => {
       await loadModeData("live", nextCache);
     } else {
       await loadModeData(dataMode, nextCache);
+    }
+  };
+
+  const handleLoadOfficialStarter = async () => {
+    setLoadingStarter(true);
+    setError(null);
+    try {
+      const res = await api.loadStarterLive("cloud9-bundle");
+      await handleDataUpdated(true, res.series);
+      setActiveTab("fearless");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load official Cloud9 starter matches"
+      );
+    } finally {
+      setLoadingStarter(false);
     }
   };
 
@@ -775,7 +795,8 @@ export const App: React.FC = () => {
             </button>
 
             <p className="hero-oneliner">
-              <strong>Track locked Bo3/Bo5 picks</strong> and find your next ban or pick in 30 seconds.
+              <strong>For Cloud9 coaches on a 30s clock:</strong> replace 5-min Excel prep with
+              3-sec Fearless lockouts &amp; ban advice.
             </p>
           </div>
 
@@ -847,17 +868,28 @@ export const App: React.FC = () => {
             <p
               style={{
                 color: "var(--text-secondary)",
-                maxWidth: 560,
+                maxWidth: 590,
                 margin: "0 auto 16px",
                 fontSize: 13,
+                lineHeight: 1.55,
               }}
             >
-              FearlessEdge never substitutes synthetic demo matches in{" "}
-              <strong>LIVE GRID DATA</strong> mode. Upload a real{" "}
-              <code>.jsonl.zst</code> from Cloud9&apos;s starter repo or a sample <code>.jsonl</code>.
+              FearlessEdge never fakes live data. Click below to stream real Cloud9 Kia{" "}
+              <code>.jsonl.zst</code> matches directly from Cloud9&apos;s starter repo (no API key
+              needed), or drag &amp; drop your own file.
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-              <button className="btn btn-primary" onClick={() => setActiveTab("grid")}>
+              <button
+                className="btn btn-primary"
+                onClick={() => void handleLoadOfficialStarter()}
+                disabled={loadingStarter}
+              >
+                <CloudDownload size={14} />
+                {loadingStarter
+                  ? "Streaming Cloud9 .jsonl.zst..."
+                  : "1-Click Load Official Cloud9 Matches (7 Games · No Key)"}
+              </button>
+              <button className="btn" onClick={() => setActiveTab("grid")}>
                 <Database size={14} />
                 Open GRID &amp; JSONL Hub
               </button>

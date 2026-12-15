@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Database, FileText, Info, Pause, Play, Radar, RotateCcw, Shield, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Copy, Database, FileText, Info, Pause, Play, Radar, RotateCcw, Shield, Sparkles } from "lucide-react";
 import {
   CompAnalysis,
   DraftPick,
@@ -102,6 +102,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const [timerRunning, setTimerRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(STAGE_SECONDS);
   const [expandedRecIdx, setExpandedRecIdx] = useState<number | null>(null);
+  const [copiedPlan, setCopiedPlan] = useState(false);
 
   const deadlineMsRef = useRef<number | null>(null);
   const timeoutFiredStepRef = useRef<number | null>(null);
@@ -555,14 +556,42 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 >
                   <div
                     style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      color: "var(--c9-cyan)",
-                      letterSpacing: "0.04em",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
                       marginBottom: 4,
                     }}
                   >
-                    HOW TO WIN PLAN
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: "var(--c9-cyan)",
+                        letterSpacing: "0.04em",
+                      }}
+                    >
+                      HOW TO WIN PLAN
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ padding: "2px 8px", fontSize: 10.5 }}
+                      onClick={() => {
+                        const txt = [
+                          `FearlessEdge G${currentGameNumber} (${fearlessMode.toUpperCase()}) · ${blueTeamLabel} vs ${redTeamLabel}`,
+                          simResult.draft_edge ? `Edge: ${simResult.draft_edge.headline}` : "",
+                          ...(simResult.how_to_win_insights || []).map((t) => `- ${t}`),
+                        ]
+                          .filter(Boolean)
+                          .join("\n");
+                        void navigator.clipboard?.writeText(txt);
+                        setCopiedPlan(true);
+                        window.setTimeout(() => setCopiedPlan(false), 1800);
+                      }}
+                    >
+                      {copiedPlan ? <Check size={11} color="var(--emerald)" /> : <Copy size={11} />}
+                      {copiedPlan ? "Copied" : "Copy Plan"}
+                    </button>
                   </div>
                   {simResult.how_to_win_insights.slice(0, 2).map((tip, idx) => (
                     <div

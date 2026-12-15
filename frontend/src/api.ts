@@ -97,6 +97,16 @@ export const api = {
       body: JSON.stringify({ data_mode: "live", live_series: liveSeries }),
     }),
 
+  loadStarterLive: (preset: "cloud9-bundle" | "cloud9-tl-bo5" | "cloud9-fly-bo3" | "t1-geng-bo5" = "cloud9-bundle") =>
+    reqJson<{ loaded_count: number; series: ParsedSeries[]; teams: TeamSummary[] }>(
+      `${BASE}/live/load-starter`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset }),
+      }
+    ),
+
   uploadJsonl: async (file: File): Promise<ParsedSeries> => {
     const fd = new FormData();
     fd.append("file", file);

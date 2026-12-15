@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
 
+import httpx
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -38,9 +40,18 @@ from .models import (
     MacroFingerprintResponse,
     ParsedSeries,
     ScoutingDossierResponse,
+    StarterPresetRequest,
     TeamSummary,
 )
 from .seed_sample_jsonl import seed_all_sample_jsonl
+
+STARTER_GITHUB_BASE = "https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/lol"
+STARTER_PRESET_MAP: Dict[str, List[str]] = {
+    "cloud9-bundle": ["events_3000374_grid.jsonl.zst", "events_2754509_grid.jsonl.zst"],
+    "cloud9-tl-bo5": ["events_3000374_grid.jsonl.zst"],
+    "cloud9-fly-bo3": ["events_2754509_grid.jsonl.zst"],
+    "t1-geng-bo5": ["events_2847265_grid.jsonl.zst"],
+}
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
@@ -236,7 +247,7 @@ def get_series_raw_preview(
         "data_mode": data_mode,
         "is_synthetic": s.is_synthetic,
         "source_file": s.source_file,
-        "lines": [],
+        "lines": s.raw_preview_lines[:limit],
     }
 
 
@@ -338,6 +349,53 @@ def hydrate_live_session(req: LiveMacroRequest) -> Dict[str, object]:
     return {
         "teams": [t.model_dump() for t in store.list_teams()],
         "series": [s.model_dump() for s in store.list_series()],
+    }
+
+
+@app.post("/api/live/load-starter")
+async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, object]:
+    """
+    Zero-friction LIVE mode loader: fetches real .jsonl.zst match archives directly at runtime
+    from Cloud9's official stl-hackathon-2026-grid-starter repository (no API key or repo
+    redistribution required). Fails explicitly on network errors — never substitutes demo data.
+    """
+    filenames = STARTER_PRESET_MAP.get(req.preset)
+    if not filenames:
+        raise HTTPException(status_code=400, detail=f"Unknown starter preset '{req.preset}'.")
+
+    async def _fetch_one(client: httpx.AsyncClient, fname: str) -> ParsedSeries:
+        url = f"{STARTER_GITHUB_BASE}/{fname}"
+        try:
+            resp = await client.get(url)
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to fetch official starter archive '{fname}' from GitHub: {exc}",
+            ) from exc
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
+            )
+        raw = resp.content
+        text = decode_jsonl_payload(raw)
+        return parse_grid_jsonl_lines(
+            text.splitlines(),
+            source_file=fname,
+            is_synthetic=False,
+            data_source=f"Official Cloud9 Starter GitHub ({fname})",
+        )
+
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        parsed_list = await asyncio.gather(*(_fetch_one(client, fn) for fn in filenames))
+
+    for parsed in parsed_list:
+        LIVE_STORE.add_series(parsed)
+
+    return {
+        "loaded_count": len(parsed_list),
+        "series": [p.model_dump() for p in parsed_list],
+        "teams": [t.model_dump() for t in LIVE_STORE.list_teams()],
     }
 
 

@@ -1,39 +1,59 @@
 # FearlessEdge
 
-**FearlessEdge helps League of Legends coaches see which champions are locked out in a Bo3/Bo5 Fearless Draft series and decide who to ban or pick next in under 30 seconds — using real match data, with zero AI cost.**
+- **What it does:** Turns official GRID `.jsonl.zst` telemetry into a real-time 30-second Fearless Draft & Macro Scouting War Room.
+- **Who it's for:** **Cloud9 LoL coaches** in Bo3/Bo5 Games 3–5 who need to spot enemy champion pool collapse under a **30-second stage clock** — replacing 5 minutes of Excel notes with 3-second explainable recommendations.
+- **Why it's different:** **$0 runtime AI credits**, unmistakable **Demo vs. Live** data provenance, and **1-click real Cloud9 pro data** (zero API keys or manual downloads required).
 
-- **Live Demo:** https://fearlessedge.vercel.app
+- **Live Production App:** https://fearlessedge.vercel.app
 - **GitHub Repository:** https://github.com/GPOLNFT/fearlessedge
-- **Hackathon Submission:** https://cloud9.devpost.com *(Category 2: League of Legends)*
-- **Built-In Walkthrough Video (40s MP4):** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(playable inside the **How to Use** tab on https://fearlessedge.vercel.app)*
+- **Hackathon Track:** Cloud9 × JetBrains Sky's The Limit 2026 — Category 2 (*League of Legends: Macro Scouting & Draft Management*)
+- **40s Walkthrough Video (MP4):** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(playable inside **How to Use** on https://fearlessedge.vercel.app)*
 
 ---
 
-## The Problem (In One Sentence)
-In Fearless Draft Games 3–5, 20 to 40 champions are permanently locked out, and coaches only have **30 seconds on stage** to figure out which enemy players are running out of champions to play.
+## Before vs. After (Cloud9 Coach Persona)
 
-## How FearlessEdge Solves It
-1. **Locks Past Picks Automatically:** Tracks Games 1–4 under Hard or Soft Fearless rules so illegal champions can never be picked by mistake.
-2. **Spots Enemy Weak Points:** Shows exactly how many playable champions each opponent player has left (`TOP`, `JGL`, `MID`, `BOT`, `SUP`) and flags roles about to run dry.
-3. **Suggests the Next Ban or Pick (with Clear Evidence):** Recommends the highest-impact ban or pick for the active 30-second draft turn, explaining *why* in plain English.
-4. **Generates a 1-Click Coach Report & Early-Game Map:** Forecasts pool collapse from Game 1 to Game 5 and visualizes 0–15 minute First Blood and Voidgrub/Dragon tendencies.
-
----
-
-## Data Modes: Demo vs. Live
-- **`DEMO / SYNTHETIC DATA`:** Instant offline-ready experience using 8 seeded GRID-format sample series (`backend/data/`) covering 6 pro teams (showing e.g. `10 Games / 8 Series` when inspecting Cloud9 vs Team Liquid). Clearly labeled synthetic.
-- **`LIVE GRID DATA`:** Uses real **`.jsonl.zst`** match archives from Cloud9's official starter repository ([`stl-hackathon-2026-grid-starter`](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol)), user-uploaded `.jsonl`/`.zip` files, or live `GRID_API_KEY` queries (`backend/.env`). Never mixes or fakes live data.
-
-### 30-Second LIVE Mode Test with Real Cloud9 Kia Data (No API Key Needed)
-1. Download any real `.jsonl.zst` LoL series (e.g., `events_2754509_grid.jsonl.zst` — *Cloud9 Kia vs FlyQuest*) from [`cloud9esports/stl-hackathon-2026-grid-starter`](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol). *(Per the starter data license, raw `.zst` archives are uploaded dynamically at runtime and excluded from this repository.)*
-2. Open the **GRID & JSONL** tab on https://fearlessedge.vercel.app.
-3. Click **Select `.jsonl.zst` / `.jsonl` / `.zip`** and upload the archive — FearlessEdge decompresses Zstandard, parses picks/bans/roles/`@15m` gold diffs/objectives, and switches to **LIVE GRID DATA** mode automatically.
+| Workflow | Before (Spreadsheets + Notes) | After (FearlessEdge) |
+|---|---|---|
+| Track 20–40 locked champs in Game 4–5 | Manual checklist / memory error (~5 min) | Auto-enforced Hard/Soft lockouts (**instant**) |
+| Find tightest enemy comfort pool on stage | Hunt through patch sheets (~3–5 min) | Top 3 explained bans + **HOW TO WIN PLAN** (**3 sec**) |
+| Verify real GRID pro match data | Complex CLI script + API key setup | **1-Click Live Cloud9 Loader** or **Drag & Drop `.jsonl.zst`** |
 
 ---
 
-## Why Zero-AI Runtime + JetBrains AI-Assisted Build
-- **At Runtime (Zero AI Credits):** On stage with 30 seconds on the clock, coaches need instant, reproducible answers — not slow LLM calls or token fees. All calculations run deterministically in Python and TypeScript.
-- **During Development (JetBrains + AI Workflow):** Built and verified in **JetBrains PyCharm / WebStorm** with `.idea/runConfigurations/`, native [backend/fearlessedge.http](backend/fearlessedge.http) tests, and AI-assisted rule-parity testing (`pytest` + `vitest`).
+## 30-Second Judge Quickstart (No API Key Needed)
+1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA · 10 Games / 8 Series` across 6 teams, e.g., 10 matchup games analyzed for C9 vs TL).
+2. **Switch to Real Pro Data in 1 Click:** Click **`LIVE GRID DATA`** in the top bar → click **`1-Click Load Official Cloud9 Matches (7 Games · No Key)`** (streams real `events_3000374_grid.jsonl.zst` & `events_2754509_grid.jsonl.zst` directly from Cloud9's official starter repo).
+3. **Inspect All 4 Coaching Views + Raw Telemetry:**
+   - **Draft Stage:** 20-step competitive pick/ban tracker, live 30s clock, `Copy Plan` button, and Heuristic Draft Edge bar.
+   - **Pool Matrix:** Per-role remaining comfort counts (`TOP/JGL/MID/BOT/SUP`) and duo threats.
+   - **G1–G5 Dossier:** Multi-game collapse projection matrix + **`Print / Save PDF`** & `.md` export.
+   - **Macro 0–15m & GRID Hub:** First Blood / Voidgrub vs. Dragon SVG mini-map + **`Raw JSONL`** preview showing real parsed GRID lines.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  Starter["Official Cloud9 Starter GitHub<br/>(.jsonl.zst, No API Key)"] -->|"1-Click HTTPS Stream or Drag & Drop"| Parser["Zstandard & GRID Parser<br/>(Quest/CS/Coord Role Inference)"]
+  GridAPI["GRID Central & Series State API<br/>(Backend GRID_API_KEY Only)"] --> Parser
+  Seeded["8 Seeded Synthetic Series<br/>(backend/data/*.jsonl)"] -->|"DEMO_STORE (Isolated)"| Engine
+  Parser -->|"LIVE_STORE + Session Cache"| Engine["Deterministic Fearless Engine<br/>(Hard/Soft Rules, Comfort, Macro, G1-G5 PROJ)"]
+  Engine --> FastAPI["FastAPI Endpoints<br/>(/simulate/fearless, /report/dossier, /macro, /live/hydrate)"]
+  FastAPI --> UI["React + TypeScript Workstation<br/>(Draft Stage | Pool Matrix | G1-G5 PDF | Macro SVG | How to Use)"]
+```
+
+---
+
+## JetBrains Tooling Usage (PyCharm, WebStorm & HTTP Client)
+FearlessEdge is structured cleanly for JetBrains IDEs and **JetBrains Air / Junie** workflows:
+- **Run & Debug Configurations (`.idea/runConfigurations/`):**
+  - [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml) — Launches FastAPI (`uvicorn app.main:app --reload`) for breakpoint debugging in **PyCharm**.
+  - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) — Runs the Vite React/TS dev server inside **WebStorm**.
+  - [FearlessEdge_Tests.xml](.idea/runConfigurations/FearlessEdge_Tests.xml) — Executes the full `pytest` verification suite in 1 click.
+- **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3–5 simulations, and scouting dossiers directly inside the IDE editor without external tools.
+- **Zero-AI Runtime + AI-Assisted Build Philosophy (Bonus Story):** All stage-time calculations execute deterministically with `$0` LLM API costs, while PyCharm/WebStorm run configs, HTTP client checks, and automated `pytest` + `vitest` test parity keep rule logic identical across Python and TypeScript.
 
 ---
 
@@ -51,23 +71,22 @@ cd ../frontend
 npm install
 npm run build
 
-# 3. Start App (Single Port)
+# 3. Start Full-Stack App (Single Port)
 cd ../backend
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open `http://127.0.0.1:8000`. On Windows, you can also run `start_fearlessedge.bat` after initial setup.
-
-### Tests & Architecture
-- **Backend tests:** `cd backend && pytest -v`
-- **Frontend tests & build:** `cd frontend && npm test && npm run build`
-- **Statistical & Rule Methodology:** See [METHODOLOGY.md](METHODOLOGY.md).
-- **One-Click Cloud Deploy:** Includes [vercel.json](vercel.json) + [api/index.py](api/index.py) and [render.yaml](render.yaml).
+Open `http://127.0.0.1:8000`. Run tests with `cd backend && pytest -v` and `cd frontend && npm test && npm run build`.
 
 ---
 
-## Known Limitations & Disclaimer
-- Covers 153 competitive/pocket-pick LoL champions in `backend/app/champion_meta.py` (unlisted champions default to neutral tags).
-- Comfort and Pinch scores are heuristic coaching rankings, not calibrated win probabilities ([METHODOLOGY.md](METHODOLOGY.md)).
-- FearlessEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+## Known Limitations & Roadmap
 
-**License:** MIT ([LICENSE](LICENSE))
+| Honest Limitation | Planned Next Step |
+|---|---|
+| Covers **158** champions in `backend/app/champion_meta.py` (unlisted champions use neutral AD/Flex fallback tags) | Sync metadata JSON nightly from Riot Data Dragon patch manifests |
+| Comfort scores and Draft Edge percentages are transparent **heuristics**, not calibrated win probabilities | Calibrate regression weights once 200+ Bo5 tournament series are indexed |
+| Direct file upload accepts up to `10 MB` compressed per `.jsonl.zst` file (covers standard Bo3/Bo5 ~0.6–1.2 MB feeds) | Add client-side chunked streaming for multi-hour marathon formats |
+| Real `.zst` starter archives are streamed on demand and excluded from Git history per the hackathon data license | Add tournament filter picker reading `lol/series.csv` directly |
+
+> **Disclaimer:** FearlessEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.  
+> **License:** MIT ([LICENSE](LICENSE))

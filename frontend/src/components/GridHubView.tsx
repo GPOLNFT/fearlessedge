@@ -179,6 +179,11 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
   };
 
   const handlePreviewRaw = async (seriesId: string) => {
+    const localCached = seriesList.find((s) => s.series_id === seriesId);
+    if (localCached?.raw_preview_lines && localCached.raw_preview_lines.length > 0) {
+      setRawPreview({ seriesId, lines: localCached.raw_preview_lines });
+      return;
+    }
     try {
       const res = await api.getRawSeriesPreview(seriesId, dataMode);
       setRawPreview({ seriesId: res.series_id, lines: res.lines });
@@ -187,8 +192,68 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     }
   };
 
+  const handleLoadStarterPreset = async (
+    preset: "cloud9-bundle" | "t1-geng-bo5" = "cloud9-bundle"
+  ) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await api.loadStarterLive(preset);
+      await onDataUpdated(true, res.series);
+      await refreshGridStatus();
+      const totalG = res.series.reduce((acc, s) => acc + s.games.length, 0);
+      setStatusMsg(
+        `Streamed ${res.series.length} official starter series (${totalG} real pro games, 0 API keys) directly into LIVE GRID DATA mode.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to fetch official starter data");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
+      <div
+        className="panel"
+        style={{
+          borderColor: "rgba(0, 174, 239, 0.45)",
+          background: "linear-gradient(135deg, rgba(0, 174, 239, 0.09), rgba(14, 20, 31, 0.96))",
+        }}
+      >
+        <div className="panel-header">
+          <h3 className="panel-title">
+            <CloudDownload size={16} color="var(--c9-cyan)" />
+            1-Click Real Pro Matches — Official Cloud9 Starter (Zero API Key)
+          </h3>
+          <span className="badge-zero">Instant Judge Quickstart · Real .jsonl.zst</span>
+        </div>
+        <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
+          Experience <strong>LIVE GRID DATA</strong> in 3 seconds with zero setup or manual file
+          downloads — streams real <code>.jsonl.zst</code> match telemetry directly from{" "}
+          <code>cloud9esports/stl-hackathon-2026-grid-starter</code>.
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button
+            className="btn btn-primary"
+            onClick={() => void handleLoadStarterPreset("cloud9-bundle")}
+            disabled={busy}
+          >
+            <CloudDownload size={15} />
+            {busy ? "Streaming .jsonl.zst..." : "1-Click Load Cloud9 Kia Matches (7 Real Games)"}
+          </button>
+          <button
+            className="btn"
+            onClick={() => void handleLoadStarterPreset("t1-geng-bo5")}
+            disabled={busy}
+          >
+            <CloudDownload size={15} />
+            Load T1 vs Gen.G LCK Playoffs (5 Real Games)
+          </button>
+        </div>
+      </div>
+
       <div className="grid-equal">
         <div
           className="panel"

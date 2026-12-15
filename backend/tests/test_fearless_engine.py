@@ -652,3 +652,59 @@ def test_scrambled_grid_roster_role_inference_by_quest_and_position():
     assert roles_c9 == {"Thanatos": "TOP", "Blaber": "JGL", "Loki": "MID", "Tactical": "BOT", "Vulcan": "SUP"}
     roles_tl = {ps.player_name: ps.role for ps in parsed.player_stats if ps.team_id == "TL"}
     assert roles_tl == {"Morgan": "TOP", "Josedeodo": "JGL", "Quid": "MID", "Yeon": "BOT", "CoreJJ": "SUP"}
+
+
+def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
+    import json
+    import httpx
+    import zstandard as zstd
+    from app.main import STARTER_PRESET_MAP
+
+    LIVE_STORE.series_by_id.clear()
+    LIVE_STORE.team_names.clear()
+
+    # Unknown preset returns explicit 400
+    with TestClient(app) as client:
+        bad = client.post("/api/live/load-starter", json={"preset": "invalid-key"})
+        assert bad.status_code == 422
+
+        # Simulate upstream GitHub failure -> must return 502 (NEVER synthetic demo fallback)
+        async def _fail_get(self, url, *args, **kwargs):
+            raise httpx.ConnectError("simulated offline")
+
+        monkeypatch.setattr(httpx.AsyncClient, "get", _fail_get)
+        err_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
+        assert err_resp.status_code == 502
+        assert client.get("/api/series?data_mode=live").json() == []
+
+        # Simulate successful stream -> populates LIVE_STORE with is_synthetic=False & raw_preview_lines
+        sample_line = json.dumps({
+            "seriesId": "2754509",
+            "occurredAt": "2025-02-03T00:08:00.000Z",
+            "events": [
+                {"type": "tournament-started-series", "actor": {"type": "tournament", "state": {"name": "LTA North"}}, "seriesState": {"format": "best-of-3", "teams": [{"id": "47351", "name": "Cloud9 Kia"}, {"id": "340", "name": "FlyQuest"}]}},
+                {"type": "series-started-game", "gameNumber": 1, "blueTeamId": "47351", "redTeamId": "340"},
+                {"type": "team-picked-character", "actor": {"type": "team", "id": "47351", "state": {"side": "blue"}}, "target": {"state": {"name": "Azir"}}},
+                {"type": "team-picked-character", "actor": {"type": "team", "id": "340", "state": {"side": "red"}}, "target": {"state": {"name": "Corki"}}},
+            ],
+        }).encode("utf-8")
+        zst_payload = zstd.ZstdCompressor().compress(sample_line)
+
+        class _OkResp:
+            status_code = 200
+            content = zst_payload
+
+        async def _ok_get(self, url, *args, **kwargs):
+            return _OkResp()
+
+        monkeypatch.setattr(httpx.AsyncClient, "get", _ok_get)
+        ok_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
+        assert ok_resp.status_code == 200
+        data = ok_resp.json()
+        assert data["loaded_count"] == len(STARTER_PRESET_MAP["cloud9-fly-bo3"])
+        assert data["series"][0]["is_synthetic"] is False
+        assert len(data["series"][0]["raw_preview_lines"]) >= 2
+
+        raw_prev = client.get("/api/series/2754509/raw?data_mode=live").json()
+        assert raw_prev["is_synthetic"] is False
+        assert len(raw_prev["lines"]) >= 2

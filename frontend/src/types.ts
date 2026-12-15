@@ -67,6 +67,7 @@ export interface ParsedSeries {
   is_synthetic: boolean;
   data_source: string;
   imported_at: string;
+  raw_preview_lines?: string[];
 }
 
 export interface ChampionPoolEntry {

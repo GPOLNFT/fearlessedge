@@ -420,6 +420,7 @@ def parse_grid_jsonl_lines(
     early_pos_samples: Dict[Tuple[int, str, str], List[Tuple[float, float]]] = {}
     player_role_by_game: Dict[Tuple[int, str], Role] = {}
     explicit_quest_players: Set[Tuple[int, str]] = set()
+    raw_preview_lines: List[str] = []
 
     macro_events: List[MacroEvent] = []
     player_stats_map: Dict[Tuple[int, str], PlayerGameStat] = {}
@@ -786,6 +787,34 @@ def parse_grid_jsonl_lines(
             if "!" in ev_type:
                 # Official GRID rollback transaction (e.g., player-!purchased-item, series-!started-game)
                 continue
+
+            if len(raw_preview_lines) < 12 and ev_type in (
+                "tournament-started-series",
+                "series-started-game",
+                "team-banned-character",
+                "team-banned-champion",
+                "team-picked-character",
+                "team-picked-champion",
+                "player-killed-player",
+                "player-completed-slayvoidgrub",
+                "player-completed-slayhextechdrake",
+                "player-completed-slayinfernaldrake",
+                "player-completed-slayclouddrake",
+                "player-completed-slaymountaindrake",
+                "player-completed-slayoceandrake",
+                "player-completed-slaybaron",
+                "series-ended-game",
+            ):
+                actor_preview = ((ev.get("actor") or {}).get("state") or {}).get("name") or ev.get("teamId")
+                target_preview = ((ev.get("target") or {}).get("state") or {}).get("name") or ev.get("champion")
+                compact_rec = {
+                    "occurredAt": record.get("occurredAt"),
+                    "seriesId": record.get("seriesId") or series_id,
+                    "type": ev.get("type") or ev.get("action"),
+                    "actor": str(actor_preview).strip() if actor_preview else None,
+                    "target": str(target_preview).strip() if target_preview else None,
+                }
+                raw_preview_lines.append(json.dumps({k: v for k, v in compact_rec.items() if v is not None}))
 
             actor = ev.get("actor") if isinstance(ev.get("actor"), dict) else {}
             target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
@@ -1202,6 +1231,7 @@ def parse_grid_jsonl_lines(
         is_synthetic=is_synthetic,
         data_source=data_source,
         imported_at=datetime.now(timezone.utc).isoformat(),
+        raw_preview_lines=raw_preview_lines,
     )
 
 

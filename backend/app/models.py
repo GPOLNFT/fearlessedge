@@ -99,6 +99,7 @@ class ParsedSeries(BaseModel):
     is_synthetic: bool = False
     data_source: str = "Uploaded GRID JSONL"
     imported_at: str = ""
+    raw_preview_lines: List[str] = Field(default_factory=list)
 
 
 class ChampionPoolEntry(BaseModel):
@@ -255,6 +256,10 @@ class FearlessSimulationRequest(BaseModel):
 class LiveMacroRequest(BaseModel):
     data_mode: DataMode = "live"
     live_series: List[ParsedSeries] = Field(default_factory=list)
+
+
+class StarterPresetRequest(BaseModel):
+    preset: Literal["cloud9-bundle", "cloud9-tl-bo5", "cloud9-fly-bo3", "t1-geng-bo5"] = "cloud9-bundle"
 
 
 class FearlessSimulationResponse(BaseModel):

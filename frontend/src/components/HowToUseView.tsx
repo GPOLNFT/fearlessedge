@@ -57,9 +57,35 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({ onNavigate }) => {
           <span className="badge-zero">Demo Ready · Live .jsonl.zst Supported</span>
         </div>
         <p style={{ fontSize: 13.5, color: "var(--text-secondary)", marginTop: 0, lineHeight: 1.55 }}>
-          FearlessEdge tracks champions locked out in earlier games of a Bo3/Bo5 series and tells
-          coaches which ban or pick hurts the opponent most within a 30-second draft clock.
+          Built for a <strong>Cloud9 LoL coach in Bo5 Game 4 on a 30-second stage clock</strong>:
+          instantly spots enemy comfort choke points instead of juggling spreadsheets.
         </p>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+            gap: 12,
+            marginBottom: 14,
+          }}
+        >
+          <div className="kpi-box" style={{ borderColor: "rgba(244, 63, 94, 0.35)" }}>
+            <div className="kpi-label">BEFORE · TRADITIONAL WORKFLOW (~5 MIN PREP)</div>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>
+              Manual Excel sheets, memory guesswork across 20–40 locked champions, and stale notes
+              when a 30-second draft clock starts ticking.
+            </div>
+          </div>
+          <div className="kpi-box" style={{ borderColor: "rgba(0, 174, 239, 0.5)" }}>
+            <div className="kpi-label" style={{ color: "var(--c9-cyan)" }}>
+              AFTER · FEARLESSEDGE SOLVER (~3 SEC LIVE)
+            </div>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", marginTop: 4 }}>
+              Auto-locks Game 1–4 picks, flags empty opponent roles, explains every ban/pick target
+              with real GRID evidence, and costs <strong>$0 in AI credits</strong>.
+            </div>
+          </div>
+        </div>
 
         <div className="grid-equal">
           {steps.map((st) => (
