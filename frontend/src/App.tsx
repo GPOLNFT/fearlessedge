@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -83,6 +83,8 @@ export const App: React.FC = () => {
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [seriesList, setSeriesList] = useState<ParsedSeries[]>([]);
   const [liveSeriesCache, setLiveSeriesCache] = useState<ParsedSeries[]>(() => readCachedLiveSeries());
+  const liveSeriesRef = useRef<ParsedSeries[]>(liveSeriesCache);
+  liveSeriesRef.current = liveSeriesCache;
 
   const [myTeamId, setMyTeamId] = useState<string>("C9");
   const [oppTeamId, setOppTeamId] = useState<string>("TL");
@@ -144,7 +146,7 @@ export const App: React.FC = () => {
       setMyMacro(null);
       setOppMacro(null);
       try {
-        const activeCache = overrideLiveCache ?? liveSeriesCache;
+        const activeCache = overrideLiveCache ?? liveSeriesRef.current;
         let tList: TeamSummary[] = [];
         let sList: ParsedSeries[] = [];
         if (targetMode === "live" && activeCache.length > 0) {
@@ -156,6 +158,14 @@ export const App: React.FC = () => {
             api.listTeams(targetMode),
             api.listSeries(targetMode),
           ]);
+          if (targetMode === "live" && sList.length > 0 && activeCache.length === 0) {
+            const realFromServer = sList.filter((s) => !s.is_synthetic);
+            if (realFromServer.length > 0) {
+              liveSeriesRef.current = realFromServer;
+              setLiveSeriesCache(realFromServer);
+              writeCachedLiveSeries(realFromServer);
+            }
+          }
         }
         setTeams(tList);
         setSeriesList(sList);
@@ -180,7 +190,7 @@ export const App: React.FC = () => {
         setError(err instanceof Error ? err.message : "Failed to load FearlessEdge dataset");
       }
     },
-    [myTeamId, oppTeamId, liveSeriesCache, autoSeedPriorGames, clearCurrentGameDraft]
+    [myTeamId, oppTeamId, autoSeedPriorGames, clearCurrentGameDraft]
   );
 
   useEffect(() => {
@@ -226,6 +236,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
     if (!teams.every((t) => t.data_mode === dataMode)) return;
+    if (dataMode === "live" && liveSeriesCache.length === 0) return;
     const validTeams =
       teams.some((t) => t.team_id === myTeamId) &&
       teams.some((t) => t.team_id === oppTeamId);
@@ -246,11 +257,12 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [simPayload, teams, myTeamId, oppTeamId, dataMode]);
+  }, [simPayload, teams, myTeamId, oppTeamId, dataMode, liveSeriesCache.length]);
 
   useEffect(() => {
     if (teams.length < 2 || !myTeamId || !oppTeamId || myTeamId === oppTeamId) return;
     if (!teams.every((t) => t.data_mode === dataMode)) return;
+    if (dataMode === "live" && liveSeriesCache.length === 0) return;
     const validTeams =
       teams.some((t) => t.team_id === myTeamId) &&
       teams.some((t) => t.team_id === oppTeamId);
@@ -415,18 +427,22 @@ export const App: React.FC = () => {
     switchToLive?: boolean,
     addedSeries?: ParsedSeries | ParsedSeries[]
   ) => {
-    let nextCache = liveSeriesCache;
+    let nextCache = liveSeriesRef.current;
     const incoming = addedSeries ? (Array.isArray(addedSeries) ? addedSeries : [addedSeries]) : [];
     const realIncoming = incoming.filter((s) => !s.is_synthetic);
     if (realIncoming.length > 0) {
       const incomingIds = new Set(realIncoming.map((s) => s.series_id));
-      nextCache = [...realIncoming, ...liveSeriesCache.filter((s) => !incomingIds.has(s.series_id))];
+      nextCache = [...realIncoming, ...liveSeriesRef.current.filter((s) => !incomingIds.has(s.series_id))];
+      liveSeriesRef.current = nextCache;
       setLiveSeriesCache(nextCache);
       writeCachedLiveSeries(nextCache);
     }
     if (switchToLive) {
-      setDataMode("live");
-      await loadModeData("live", nextCache);
+      if (dataMode === "live") {
+        await loadModeData("live", nextCache);
+      } else {
+        setDataMode("live");
+      }
     } else {
       await loadModeData(dataMode, nextCache);
     }

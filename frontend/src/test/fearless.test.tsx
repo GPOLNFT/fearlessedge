@@ -375,4 +375,129 @@ describe("App Data Modes & Empty Live State", () => {
       expect(callArgs[1]).toHaveLength(2);
     });
   });
+
+  it("never sends empty live_series when 1-Click Cloud9 Starter loads on LIVE mode", async () => {
+    sessionStorage.clear();
+    const c9Series: ParsedSeries = {
+      series_id: "3000374",
+      tournament_name: "LCS Playoffs",
+      date: "2026-09-27",
+      format: "Bo5",
+      patch: "16.2",
+      blue_team_id: "47363",
+      blue_team_name: "Team Liquid Alienware",
+      red_team_id: "47351",
+      red_team_name: "Cloud9 Kia",
+      games: [
+        {
+          game_number: 1,
+          blue_team_id: "47363",
+          red_team_id: "47351",
+          winner_side: "BLUE",
+          duration_seconds: 1800,
+          blue_bans: [],
+          red_bans: [],
+          blue_picks: [],
+          red_picks: [],
+        },
+      ],
+      is_synthetic: false,
+      data_source: "Official Cloud9 Starter GitHub",
+      imported_at: "2026-12-15T00:00:00Z",
+    };
+    const starterTeams = [
+      {
+        team_id: "47363",
+        team_name: "Team Liquid Alienware",
+        region: "GRID Pro",
+        games_played: 1,
+        series_played: 1,
+        win_rate_pct: 100,
+        roster: {},
+        data_mode: "live",
+        is_synthetic: false,
+      },
+      {
+        team_id: "47351",
+        team_name: "Cloud9 Kia",
+        region: "GRID Pro",
+        games_played: 1,
+        series_played: 1,
+        win_rate_pct: 0,
+        roster: {},
+        data_mode: "live",
+        is_synthetic: false,
+      },
+    ];
+
+    const simLivePayloads: Array<{ live_series?: unknown[] }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/teams?data_mode=demo")) {
+        return new Response(
+          JSON.stringify([
+            { team_id: "C9", team_name: "Cloud9", region: "LTA", games_played: 4, series_played: 2, win_rate_pct: 50, roster: {}, data_mode: "demo", is_synthetic: true },
+            { team_id: "TL", team_name: "Team Liquid", region: "LTA", games_played: 4, series_played: 2, win_rate_pct: 50, roster: {}, data_mode: "demo", is_synthetic: true },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/teams?data_mode=live") || url.includes("/api/series?data_mode=live")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/api/live/load-starter")) {
+        return new Response(JSON.stringify({ loaded_count: 1, series: [c9Series], teams: starterTeams }), { status: 200 });
+      }
+      if (url.includes("/api/live/hydrate")) {
+        return new Response(JSON.stringify({ teams: starterTeams, series: [c9Series] }), { status: 200 });
+      }
+      if (url.includes("/api/simulate/fearless")) {
+        const body = JSON.parse(String(init?.body || "{}"));
+        if (body.data_mode === "live") simLivePayloads.push(body);
+        return new Response(
+          JSON.stringify({
+            ...MOCK_SIM,
+            provenance: { ...MOCK_SIM.provenance, data_mode: body.data_mode, is_synthetic: body.data_mode === "demo" },
+            my_team_id: body.my_team_id,
+            my_team_name: body.my_team_id === "47363" ? "Team Liquid Alienware" : "Cloud9",
+            opponent_team_id: body.opponent_team_id,
+            opponent_team_name: body.opponent_team_id === "47351" ? "Cloud9 Kia" : "Team Liquid",
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/report/dossier")) {
+        return new Response(
+          JSON.stringify({
+            provenance: MOCK_SIM.provenance,
+            matchup_title: "TL vs C9",
+            generated_by: "FearlessEdge",
+            series_format: "Bo5",
+            fearless_mode: "hard",
+            recommended_side: "BLUE",
+            side_rationale: "Blue",
+            executive_verdict: "Verdict",
+            assumptions_summary: [],
+            opponent_collapse_curves: [],
+            priority_ban_plan: [],
+            duo_threats: [],
+            macro_counter_bullets: [],
+            markdown_report: "# Dossier",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /LIVE GRID DATA/i }));
+    const oneClickBtn = await screen.findByRole("button", { name: /1-Click Load Official Cloud9 Matches/i });
+    fireEvent.click(oneClickBtn);
+
+    await waitFor(() => {
+      expect(simLivePayloads.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(simLivePayloads[0].live_series).toHaveLength(1);
+  });
 });
