@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, CheckCircle2, Database, FileText, Radar, Shield, Swords } from "lucide-react";
+import { BookOpen, CheckCircle2, Database, Download, FileText, PlayCircle, Radar, Shield, Swords } from "lucide-react";
 
 interface HowToUseViewProps {
   onNavigate: (tab: "fearless" | "pools" | "dossier" | "macro" | "grid") => void;
@@ -83,6 +83,39 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({ onNavigate }) => {
             </div>
           ))}
         </div>
+      </div>
+
+        <div className="panel">
+        <div className="panel-header">
+          <h3 className="panel-title">
+            <PlayCircle size={16} color="var(--c9-cyan)" />
+            40-Second Walkthrough (Demo → Live .jsonl.zst → Game 4 Dossier)
+          </h3>
+          <a
+            className="btn btn-sm"
+            href="/demo/fearlessedge-demo.mp4"
+            download="fearlessedge-demo.mp4"
+            style={{ textDecoration: "none" }}
+          >
+            <Download size={13} />
+            Download MP4
+          </a>
+        </div>
+        <video
+          controls
+          preload="metadata"
+          playsInline
+          style={{
+            width: "100%",
+            maxHeight: 520,
+            borderRadius: 12,
+            border: "1px solid var(--border)",
+            background: "#070b12",
+          }}
+          src="/demo/fearlessedge-demo.mp4"
+        >
+          Your browser does not support HTML5 video playback.
+        </video>
       </div>
 
       <div className="panel">

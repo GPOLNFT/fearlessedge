@@ -5,7 +5,7 @@
 - **Live Demo:** https://fearlessedge.vercel.app
 - **GitHub Repository:** https://github.com/GPOLNFT/fearlessedge
 - **Hackathon Submission:** https://cloud9.devpost.com *(Category 2: League of Legends)*
-- **Demo Video (< 3 min):** *(Paste your YouTube / Loom link here)*
+- **Built-In Walkthrough Video (40s MP4):** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(playable inside the **How to Use** tab on https://fearlessedge.vercel.app)*
 
 ---
 
