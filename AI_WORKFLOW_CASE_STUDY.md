@@ -10,7 +10,7 @@ A common pitfall in esports hackathon tools is wrapping every draft decision in 
 
 FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
 - **At Runtime (On Stage):** 100% deterministic Python + TypeScript solvers compute Fearless lockouts, Bayesian comfort scores, G1–G5 collapse projections, and `HOW TO WIN PLAN` tips in milliseconds with **$0 API cost**.
-- **During Build & Verification:** Coding and browser-verification AI agents collaborated iteratively with IDE run configs (`.idea/runConfigurations/` + `backend/fearlessedge.http`) and automated test suites (`pytest` + `vitest`) to discover real data edge cases, fix serverless architecture bugs, and harden the product.
+- **During Build & Verification:** **Antigravity** coding/browser-verification agents implemented and end-to-end tested the stack alongside JetBrains IDE run configs (`.idea/runConfigurations/` + `backend/fearlessedge.http`), while **DeepSeek**, **ChatGPT**, and **OpenCode** served as independent adversarial code & judge-readiness reviewers (`pytest` `11/11` + `vitest` `6/6`).
 
 ---
 
@@ -34,6 +34,11 @@ FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
 ### 4. Client/Server Rule Parity & JetBrains IDE Integration
 - **Rule Parity:** Parallel Python ([draft_rules.py](backend/app/draft_rules.py)) and TypeScript ([draftRules.ts](frontend/src/utils/draftRules.ts)) validators enforce identical Hard vs. Soft Fearless rules and the 20-step competitive turn order (`11` `pytest` tests + `6` `vitest` tests + `.github/workflows/ci.yml`).
 - **JetBrains Tooling:** Pre-configured `.idea/runConfigurations/` (`FearlessEdge_Backend.xml`, `FearlessEdge_Frontend.xml`, `FearlessEdge_Tests.xml`) and [backend/fearlessedge.http](backend/fearlessedge.http) enable 1-click backend/frontend launching, `pytest` execution, and endpoint testing directly inside PyCharm/WebStorm *(and ready for final pre-submit review in JetBrains Air once hackathon license codes arrive)*.
+
+### 5. Multi-Model Adversarial Review Loop (DeepSeek, ChatGPT & OpenCode)
+- **Before:** Self-review alone missed friction points a hackathon judge sees in the first 60 seconds: cryptic `10G` badge wording (ambiguous alongside `"8 synthetic series"`), `Dossier`/`Macro`/`Upload` tools tucked in the sidebar on first load, and LIVE mode requiring either an API key or a manual file upload unless an empty store triggered.
+- **Workflow Action:** We ran the live repository and deployment through independent external audits across **DeepSeek**, **ChatGPT**, and **OpenCode** to challenge UX clarity, error paths, and Category 2 competitive positioning, feeding each concrete finding directly back into Antigravity's build-and-test loop.
+- **Result:** Replaced `· 10G` with explicit **`Games / Series`** counts, promoted **`Dossier / PDF`**, **`Macro Map`**, and **`Upload .zst`** shortcuts directly onto the Draft Stage toolbar, embedded a **40-second HD walkthrough video** inside `How to Use`, and placed a permanent **`1-Click Cloud9 Live`** loader in the top header.
 
 ---
 

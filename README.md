@@ -54,7 +54,7 @@ FearlessEdge is structured cleanly for JetBrains IDEs and **JetBrains Air / Juni
   - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) — Runs the Vite React/TS dev server inside **WebStorm**.
   - [FearlessEdge_Tests.xml](.idea/runConfigurations/FearlessEdge_Tests.xml) — Executes the full `pytest` verification suite in 1 click.
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3–5 simulations, and scouting dossiers directly inside the IDE editor without external tools.
-- **Deterministic Product + AI-Assisted Build ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while AI coding/verification agents + PyCharm/WebStorm run configs diagnosed real Season 2026 `.jsonl.zst` role-order bugs, serverless 404 races, and enforced `11` `pytest` + `6` `vitest` parity checks. *(Final JetBrains IDE / JetBrains Air walkthrough screenshots can be added once hackathon license codes arrive.)*
+- **Deterministic Product + Multi-AI Build & Review ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while **Antigravity** build/browser agents + independent **DeepSeek**, **ChatGPT**, and **OpenCode** adversarial audits caught real UX/data defects (`Games / Series` clarity, Season 2026 `.jsonl.zst` role inference, serverless 404 races, `1-Click Cloud9 Live`) alongside PyCharm/WebStorm run configs and `11` `pytest` + `6` `vitest` checks. *(Final JetBrains IDE / JetBrains Air walkthrough screenshots can be added once hackathon license codes arrive.)*
 
 ---
 

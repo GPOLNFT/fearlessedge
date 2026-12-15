@@ -41,7 +41,7 @@ FearlessEdge turns official GRID match JSONL telemetry into a clean, single-scre
 #### How we built it
 - **Backend:** Python + FastAPI deterministic draft rule engine, Bayesian comfort/pinch solver, Zstandard `.jsonl.zst` + official GRID Series Events parser (`team-picked-character`, elemental drakes, `@15m` `netWorth` diffs, `!` rollback guards), and `pytest` suite.
 - **Frontend:** React + TypeScript + Vite workstation with a collapsible left tool sidebar, custom SVG FearlessEdge logo, SVG role icons, and `vitest` test suite.
-- **JetBrains + AI-Assisted Workflow (Bonus Story):** Rather than shipping an expensive LLM wrapper to end users, we built and tested a **zero-AI-runtime** coaching engine designed around **JetBrains PyCharm / WebStorm**, **JetBrains Air**, `.idea/runConfigurations/`, and native `fearlessedge.http` API tests.
+- **JetBrains + Multi-AI Audit Workflow (Bonus Story):** Rather than shipping an expensive LLM wrapper to end users, we built a **zero-AI-runtime** engine backed by **JetBrains PyCharm / WebStorm** (`.idea/runConfigurations/` + `fearlessedge.http`), **Antigravity** implementation/browser verification agents, and independent **DeepSeek / ChatGPT / OpenCode** adversarial audits that uncovered real UX clarity and data-flow gaps ([AI_WORKFLOW_CASE_STUDY.md](https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md)).
 
 #### Challenges we ran into
 Keeping Hard vs. Soft Fearless rules, 20-step turn validation, and the 30-second countdown clock completely consistent between backend and browser — AND reconciling real GRID `.jsonl.zst` streams that decompress up to 20–50 MB per series and swap team sides between games — while keeping the UI clean enough to read under 30-second stage pressure.
