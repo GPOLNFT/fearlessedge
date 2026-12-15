@@ -14,3 +14,7 @@ frontend/dist/
 .idea/workspace.xml
 .idea/shelf/
 *.log
+
+# Starter dataset archives (do not commit Cloud9 GRID .zst files)
+*.zst
+*.jsonl.zst

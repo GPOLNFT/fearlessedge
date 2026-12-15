@@ -1,0 +1,116 @@
+import React from "react";
+import { BookOpen, CheckCircle2, Database, FileText, Radar, Shield, Swords } from "lucide-react";
+
+interface HowToUseViewProps {
+  onNavigate: (tab: "fearless" | "pools" | "dossier" | "macro" | "grid") => void;
+}
+
+export const HowToUseView: React.FC<HowToUseViewProps> = ({ onNavigate }) => {
+  const steps = [
+    {
+      num: "01",
+      title: "Select Matchup & Fearless Mode",
+      desc: "Open the Matchup & Rules drawer on the left sidebar to choose your team, opponent, Bo3/Bo5 format, active game (G1–G5), and Hard or Soft Fearless rules.",
+      actionLabel: "Open Draft Stage",
+      tab: "fearless" as const,
+      icon: <Swords size={16} color="var(--c9-cyan)" />,
+    },
+    {
+      num: "02",
+      title: "Run the 30-Second Stage Draft",
+      desc: "Prior-game picks lock automatically. Click Execute Ban / Lock Pick on recommended champions (or start the 30s clock) to track AD/AP comp balance, Draft Edge, and How to Win tips.",
+      actionLabel: "Check Pool Matrix",
+      tab: "pools" as const,
+      icon: <Shield size={16} color="var(--c9-cyan)" />,
+    },
+    {
+      num: "03",
+      title: "Load Real Cloud9 / Pro Matches (Optional, No API Key)",
+      desc: "Download any official .jsonl.zst match from cloud9esports/stl-hackathon-2026-grid-starter and upload it in GRID & JSONL. FearlessEdge decompresses Zstandard locally and isolates it inside LIVE GRID DATA.",
+      actionLabel: "Open GRID & JSONL",
+      tab: "grid" as const,
+      icon: <Database size={16} color="var(--c9-cyan)" />,
+    },
+    {
+      num: "04",
+      title: "Export G1–G5 Dossier & Macro Plan",
+      desc: "Inspect multi-game pool collapse projections in G1–G5 Dossier (print PDF or download Markdown) and verify 0–15m First Blood / Voidgrub vs. Dragon priorities in Macro 0–15m.",
+      actionLabel: "Open G1–G5 Dossier",
+      tab: "dossier" as const,
+      icon: <FileText size={16} color="var(--c9-cyan)" />,
+    },
+  ];
+
+  return (
+    <div>
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "var(--c9-cyan)" }}>
+              COACH QUICK-START GUIDE · ZERO RUNTIME AI CREDITS
+            </div>
+            <h2 className="panel-title" style={{ fontSize: 20, marginTop: 4 }}>
+              <BookOpen size={19} color="var(--c9-cyan)" />
+              How to Use FearlessEdge
+            </h2>
+          </div>
+          <span className="badge-zero">Demo Ready · Live .jsonl.zst Supported</span>
+        </div>
+        <p style={{ fontSize: 13.5, color: "var(--text-secondary)", marginTop: 0, lineHeight: 1.55 }}>
+          FearlessEdge tracks champions locked out in earlier games of a Bo3/Bo5 series and tells
+          coaches which ban or pick hurts the opponent most within a 30-second draft clock.
+        </p>
+
+        <div className="grid-equal">
+          {steps.map((st) => (
+            <div key={st.num} className="kpi-box" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span className="mono" style={{ fontSize: 12, fontWeight: 800, color: "var(--c9-cyan)" }}>
+                  STEP {st.num}
+                </span>
+                {st.icon}
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>{st.title}</div>
+              <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0, lineHeight: 1.5, flex: 1 }}>
+                {st.desc}
+              </p>
+              <div>
+                <button className="btn btn-sm" onClick={() => onNavigate(st.tab)}>
+                  <CheckCircle2 size={13} color="var(--c9-cyan)" />
+                  {st.actionLabel}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-header">
+          <h3 className="panel-title">
+            <Radar size={16} color="var(--gold)" />
+            Data Integrity &amp; Scoring Rules
+          </h3>
+        </div>
+        <div style={{ display: "grid", gap: 8, fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+          <div>
+            <strong>Demo vs. Live Isolation:</strong> <code>DEMO / SYNTHETIC</code> uses seeded sample
+            series so every screen works offline. Switching to <code>LIVE GRID DATA</code> uses only
+            uploaded <code>.jsonl.zst</code> / <code>.jsonl</code> / <code>.zip</code> files or backend{" "}
+            <code>GRID_API_KEY</code> responses — never synthetic fallbacks.
+          </div>
+          <div>
+            <strong>Hard vs. Soft Fearless:</strong> Hard Fearless locks champions picked by{" "}
+            <em>either</em> team in earlier games; Soft Fearless locks only picks your own team already
+            used.
+          </div>
+          <div>
+            <strong>Transparent Heuristics:</strong> Comfort scores, Pinch rankings, and Draft Edge bars
+            are deterministic coaching heuristics derived from observed match history — never fabricated
+            win probabilities.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

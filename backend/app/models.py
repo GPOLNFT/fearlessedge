@@ -185,6 +185,15 @@ class DuoSynergy(BaseModel):
     confidence: ConfidenceLevel = "LOW"
 
 
+class DraftEdgeSummary(BaseModel):
+    blue_edge_pct: float = 50.0
+    red_edge_pct: float = 50.0
+    favored_side: Literal["BLUE", "RED", "EVEN"] = "EVEN"
+    headline: str = "Even draft state (heuristic)"
+    rationale: str = ""
+    is_heuristic: bool = True
+
+
 class DraftStepAdvice(BaseModel):
     step_index: int
     phase: str
@@ -264,6 +273,8 @@ class FearlessSimulationResponse(BaseModel):
     opponent_duos: List[DuoSynergy] = Field(default_factory=list)
     my_duos: List[DuoSynergy] = Field(default_factory=list)
     draft_step_advice: Optional[DraftStepAdvice] = None
+    draft_edge: Optional[DraftEdgeSummary] = None
+    how_to_win_insights: List[str] = Field(default_factory=list)
 
 
 class RoleCollapsePoint(BaseModel):

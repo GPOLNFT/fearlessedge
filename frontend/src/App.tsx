@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -23,6 +24,7 @@ import { BrandLogo } from "./components/BrandLogo";
 import { ChampAvatar } from "./components/ChampAvatar";
 import { DraftWarRoom } from "./components/DraftWarRoom";
 import { GridHubView } from "./components/GridHubView";
+import { HowToUseView } from "./components/HowToUseView";
 import { MacroView } from "./components/MacroView";
 import { PoolMatrixView } from "./components/PoolMatrixView";
 import { ScoutingDossierView } from "./components/ScoutingDossierView";
@@ -43,7 +45,7 @@ import {
 } from "./types";
 import { COMPETITIVE_DRAFT_ORDER, validateNextDraftAction } from "./utils/draftRules";
 
-type ActiveTab = "fearless" | "pools" | "dossier" | "macro" | "grid";
+type ActiveTab = "fearless" | "pools" | "dossier" | "macro" | "grid" | "guide";
 
 export const App: React.FC = () => {
   const [dataMode, setDataMode] = useState<DataMode>("demo");
@@ -408,6 +410,7 @@ export const App: React.FC = () => {
     { id: "dossier", label: "G1–G5 Dossier", icon: <FileText size={16} /> },
     { id: "macro", label: "Macro 0–15m", icon: <Radar size={16} /> },
     { id: "grid", label: "GRID & JSONL", icon: <Database size={16} />, badge: seriesList.length },
+    { id: "guide", label: "How to Use", icon: <BookOpen size={16} /> },
   ];
 
   const selectTab = (tab: ActiveTab) => {
@@ -789,7 +792,7 @@ export const App: React.FC = () => {
 
         {error && <div className="alert-banner">{error}</div>}
 
-        {liveEmpty && activeTab !== "grid" ? (
+        {liveEmpty && activeTab !== "grid" && activeTab !== "guide" ? (
           <div className="panel" style={{ textAlign: "center", padding: "36px 24px" }}>
             <AlertTriangle size={28} color="var(--gold)" style={{ marginBottom: 10 }} />
             <h3 style={{ margin: "0 0 8px" }}>No Live GRID or Uploaded JSONL Data Loaded</h3>
@@ -802,8 +805,8 @@ export const App: React.FC = () => {
               }}
             >
               FearlessEdge never substitutes synthetic demo matches in{" "}
-              <strong>LIVE GRID DATA</strong> mode. Download &amp; upload a sample{" "}
-              <code>.jsonl</code> or connect your backend <code>GRID_API_KEY</code>.
+              <strong>LIVE GRID DATA</strong> mode. Upload a real{" "}
+              <code>.jsonl.zst</code> from Cloud9&apos;s starter repo or a sample <code>.jsonl</code>.
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
               <button className="btn btn-primary" onClick={() => setActiveTab("grid")}>
@@ -860,6 +863,8 @@ export const App: React.FC = () => {
             onLoadSeriesIntoSimulator={handleLoadSeriesIntoSimulator}
           />
         )}
+
+        {activeTab === "guide" && <HowToUseView onNavigate={(tab) => selectTab(tab)} />}
 
         <footer className="disclaimer-footer">
           FearlessEdge isn&apos;t endorsed by Riot Games. Trademarks belong to Riot Games, Inc.

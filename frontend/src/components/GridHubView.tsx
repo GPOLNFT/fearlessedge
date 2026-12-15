@@ -146,22 +146,31 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           <div className="panel-header">
             <h3 className="panel-title">
               <Upload size={16} color="var(--c9-cyan)" />
-              Import Real Match JSONL / ZIP (Live Data)
+              Import Real Match JSONL / .zst (Live Data)
             </h3>
-            <span className="badge-zero">Max 10 MB · Strict Schema Guard</span>
+            <span className="badge-zero">Max 10 MB · Zstd &amp; Schema Guard</span>
           </div>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
-            Upload an official GRID Series Events <code>.jsonl</code> or <code>.zip</code> file.
-            Uploaded matches are stored strictly in <strong>LIVE DATA</strong> mode and never mixed
-            with synthetic demo data.
+            Upload an official Cloud9 starter <code>.jsonl.zst</code>, <code>.jsonl</code>, or{" "}
+            <code>.zip</code> match file. Grab free Pro LoL series (Cloud9 Kia, LCK, LEC, LTA)
+            without an API key from{" "}
+            <a
+              href="https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "var(--c9-cyan)" }}
+            >
+              cloud9esports/stl-hackathon-2026-grid-starter
+            </a>
+            .
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <label className="btn btn-primary" style={{ cursor: "pointer" }}>
               <FileJson size={15} />
-              {busy ? "Validating & Parsing..." : "Select .jsonl or .zip File"}
+              {busy ? "Decompressing & Parsing..." : "Select .jsonl.zst / .jsonl / .zip"}
               <input
                 type="file"
-                accept=".jsonl,.json,.zip"
+                accept=".jsonl,.json,.zip,.zst,.jsonl.zst"
                 onChange={handleUpload}
                 style={{ display: "none" }}
                 disabled={busy}

@@ -302,10 +302,10 @@ def get_macro_fingerprint(
 async def upload_jsonl(file: UploadFile = File(...)) -> ParsedSeries:
     filename = Path(file.filename or "uploaded.jsonl").name
     ext = Path(filename).suffix.lower()
-    if ext not in (".jsonl", ".json", ".zip"):
+    if ext not in (".jsonl", ".json", ".zip", ".zst"):
         raise HTTPException(
             status_code=400,
-            detail="Unsupported file type. Only .jsonl, .json, or .zip archives are accepted.",
+            detail="Unsupported file type. Only .jsonl, .json, .zip, or .jsonl.zst archives are accepted.",
         )
 
     raw = await file.read(MAX_UPLOAD_BYTES + 1)

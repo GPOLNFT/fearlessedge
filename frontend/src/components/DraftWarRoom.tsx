@@ -458,6 +458,103 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                     : "No recommendations available for this turn."}
                 </div>
               )}
+
+              {/* Live Heuristic Draft Impact & Data-Backed How-to-Win */}
+              {simResult.draft_edge && (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: "9px 11px",
+                    borderRadius: 10,
+                    background: "rgba(11, 14, 20, 0.72)",
+                    border: "1px solid var(--border)",
+                  }}
+                  title={simResult.draft_edge.rationale}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      fontSize: 11,
+                      marginBottom: 5,
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ color: "var(--text-primary)" }}>
+                      {simResult.draft_edge.headline}
+                    </strong>
+                    <span className="basis-pill">HEURISTIC IMPACT</span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      height: 6,
+                      borderRadius: 999,
+                      overflow: "hidden",
+                      background: "rgba(244, 63, 94, 0.55)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${simResult.draft_edge.blue_edge_pct}%`,
+                        background: "linear-gradient(90deg, #2563eb, #38bdf8)",
+                        transition: "width 0.25s ease",
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 10,
+                      color: "var(--text-muted)",
+                      marginTop: 4,
+                    }}
+                    className="mono"
+                  >
+                    <span style={{ color: "#93c5fd" }}>BLUE {simResult.draft_edge.blue_edge_pct}%</span>
+                    <span style={{ color: "#fda4af" }}>RED {simResult.draft_edge.red_edge_pct}%</span>
+                  </div>
+                </div>
+              )}
+
+              {simResult.how_to_win_insights && simResult.how_to_win_insights.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 9,
+                    padding: "8px 11px",
+                    borderRadius: 9,
+                    borderLeft: "3px solid var(--c9-cyan)",
+                    background: "rgba(0, 174, 239, 0.06)",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      color: "var(--c9-cyan)",
+                      letterSpacing: "0.04em",
+                      marginBottom: 4,
+                    }}
+                  >
+                    HOW TO WIN PLAN
+                  </div>
+                  {simResult.how_to_win_insights.slice(0, 2).map((tip, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        fontSize: 11.5,
+                        color: "var(--text-secondary)",
+                        lineHeight: 1.45,
+                        marginTop: idx > 0 ? 3 : 0,
+                      }}
+                    >
+                      • {tip}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div

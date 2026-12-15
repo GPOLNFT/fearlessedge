@@ -1,10 +1,19 @@
 # FearlessEdge — Analytical & Statistical Methodology
 
 ## 1. Data Processing & Provenance
-FearlessEdge ingests GRID Series Events JSONL feeds (`tournament-started-series`, `series-started-game`, `team-banned-champion`, `team-picked-champion`, `player-killed-player`, `team-killed-dragon`, `team-killed-voidgrub`, `team-killed-herald`, `player-destroyed-tower`, `player-game-stats`, and `game-ended`).
+FearlessEdge ingests official GRID Series Events JSONL and Zstandard-compressed **`.jsonl.zst`** streams from `stl-hackathon-2026-grid-starter` (`tournament-started-series`, `series-started-game`, `team-banned-character`/`champion`, `team-picked-character`/`champion`, `player-killed-player`, `player-completed-slay*Drake`/`VoidGrub`/`RiftHerald`/`Baron`, `player-destroyed-tower`, `team-won-game`, and `series-ended-game`).
+- **Rollback & Clock Integrity:** Transactions containing `!` rollback markers are ignored and final per-game rosters/`draftActions` are reconciled against `seriesState.games[]`. When 15-minute (`900s`) `netWorth` telemetry exists in `seriesState`, lane `GD@15` is computed directly from observed snapshots.
 - **Observed Metrics:** Game counts, raw win rates (`wins / games`), First Blood frequency (`team FB / games with FB event`), Voidgrub-before-Dragon split (`games Voidgrub taken first / contested objective games`), average objective timestamps, and Gold Difference at 15 (`GD@15`) are strictly observed aggregates from parsed events.
 - **Division-by-Zero & Missing Data Guards:** When an event type has zero observations or a team has fewer than 3 analyzed games (`sample_sufficient = false`), composite heuristic indices are suppressed (`null` / `—`) rather than fabricated.
-- **Strict Demo vs. Live Isolation:** Synthetic demonstration JSONL files are tagged `is_synthetic: true` inside `DEMO_STORE`. Real GRID API downloads and user-uploaded `.jsonl` files populate `LIVE_STORE` (`is_synthetic: false`). No endpoint silently substitutes demo data for missing live data.
+- **Strict Demo vs. Live Isolation:** Synthetic demonstration JSONL files are tagged `is_synthetic: true` inside `DEMO_STORE`. Real GRID API downloads and user-uploaded `.jsonl` / `.jsonl.zst` files populate `LIVE_STORE` (`is_synthetic: false`). No endpoint silently substitutes demo data for missing live data.
+
+---
+
+## 2. Core Coaching Questions Answered
+1. **What pick/ban tendencies repeat most often for this opponent?**  
+   FearlessEdge aggregates each player's historical champion frequency, Bayesian-smoothed win rate, recency decay, and early gold differential to rank highest-leverage targets and generate plain-English *"How to Win"* counter-plans.
+2. **How does the opponent's draft strategy shift in a Fearless Draft Game 3, 4, or 5 scenario?**  
+   Prior picks are locked across games under Hard or Soft Fearless rules, recalculating each role's remaining comfort depth, AP/AD damage balance, blind-safe availability, and projected G1–G5 collapse curves in real time.
 
 ---
 

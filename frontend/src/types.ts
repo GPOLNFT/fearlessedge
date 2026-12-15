@@ -153,6 +153,15 @@ export interface DuoSynergy {
   confidence: ConfidenceLevel;
 }
 
+export interface DraftEdgeSummary {
+  blue_edge_pct: number;
+  red_edge_pct: number;
+  favored_side: "BLUE" | "RED" | "EVEN";
+  headline: string;
+  rationale: string;
+  is_heuristic: boolean;
+}
+
 export interface DraftStepAdvice {
   step_index: number;
   phase: string;
@@ -209,6 +218,8 @@ export interface FearlessSimulationResponse {
   opponent_duos: DuoSynergy[];
   my_duos: DuoSynergy[];
   draft_step_advice?: DraftStepAdvice | null;
+  draft_edge?: DraftEdgeSummary | null;
+  how_to_win_insights?: string[];
 }
 
 export interface RoleCollapsePoint {

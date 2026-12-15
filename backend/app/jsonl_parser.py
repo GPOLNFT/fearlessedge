@@ -4,8 +4,8 @@ import io
 import json
 import zipfile
 from datetime import datetime, timezone
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .models import (
     DraftPick,
@@ -18,10 +18,21 @@ from .models import (
     Side,
 )
 
+try:
+    import zstandard as _zstd_lib  # type: ignore[import-untyped]
+except ImportError:
+    _zstd_lib = None
+
+try:
+    from compression import zstd as _stdlib_zstd  # type: ignore[attr-defined]
+except ImportError:
+    _stdlib_zstd = None
+
 ROLE_ORDER: List[Role] = ["TOP", "JGL", "MID", "BOT", "SUP"]
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB compressed/raw upload cap
-MAX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024  # 25 MB uncompressed JSONL cap (zip-bomb guard)
+MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024  # 80 MB decompressed JSONL cap (supports Bo3/Bo5 .jsonl.zst)
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 LANE_DEFAULT_COORDS: Dict[str, Tuple[float, float]] = {
     "TOP": (22.0, 20.0),
@@ -59,16 +70,27 @@ def _normalize_role(raw: Optional[str], fallback_idx: int = 0) -> Role:
 
 
 def _normalize_side(raw: Optional[str]) -> Side:
-    if raw and raw.strip().upper() in ("RED", "2", "AWAY"):
+    if raw and str(raw).strip().upper() in ("RED", "2", "AWAY"):
         return "RED"
     return "BLUE"
+
+
+def _normalize_format(raw: Optional[str]) -> Optional[SeriesFormat]:
+    if not raw:
+        return None
+    low = str(raw).strip().lower()
+    if "5" in low or low in ("bo5", "best-of-5", "best_of_5"):
+        return "Bo5"
+    if "3" in low or low in ("bo3", "best-of-3", "best_of_3"):
+        return "Bo3"
+    return None
 
 
 def _parse_iso_ts(raw: Optional[str]) -> Optional[float]:
     if not raw:
         return None
     try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
         return dt.timestamp()
     except ValueError:
         return None
@@ -78,12 +100,12 @@ def _extract_name(obj: Any, default: str = "") -> str:
     if obj is None:
         return default
     if isinstance(obj, str):
-        return obj
+        return obj.strip()
     if isinstance(obj, dict):
         state = obj.get("state") or {}
         if not isinstance(state, dict):
             state = {}
-        return str(
+        val = (
             obj.get("name")
             or state.get("name")
             or obj.get("championName")
@@ -91,15 +113,101 @@ def _extract_name(obj: Any, default: str = "") -> str:
             or obj.get("id")
             or default
         )
-    return str(obj)
+        return str(val).strip()
+    return str(obj).strip()
+
+
+def _normalize_coords(raw_x: Any, raw_y: Any) -> Optional[Tuple[float, float]]:
+    if raw_x is None or raw_y is None:
+        return None
+    try:
+        x = float(raw_x)
+        y = float(raw_y)
+    except (TypeError, ValueError):
+        return None
+    # Sample/synthetic data already uses 0..100 coordinates; LoL GRID uses ~0..15000 world units.
+    if 0.0 <= x <= 100.0 and 0.0 <= y <= 100.0:
+        return (round(x, 1), round(y, 1))
+    nx = max(2.0, min(98.0, (x / 15000.0) * 100.0))
+    ny = max(2.0, min(98.0, 100.0 - (y / 15000.0) * 100.0))
+    return (round(nx, 1), round(ny, 1))
+
+
+def _infer_lane(
+    lane_hint: Optional[str],
+    target_id: Optional[str] = None,
+    coords: Optional[Tuple[float, float]] = None,
+    default_lane: str = "MID",
+) -> str:
+    if lane_hint:
+        up = str(lane_hint).strip().upper()
+        if up in LANE_DEFAULT_COORDS:
+            return up
+    if target_id:
+        tid_low = str(target_id).lower()
+        if "top" in tid_low:
+            return "TOP"
+        if "mid" in tid_low:
+            return "MID"
+        if "bot" in tid_low:
+            return "BOT"
+    if coords:
+        nx, ny = coords
+        if abs(nx - (100.0 - ny)) < 18.0 and 25.0 <= nx <= 75.0:
+            return "MID"
+        if nx < 48.0 and ny < 48.0:
+            return "TOP"
+        if nx > 52.0 and ny > 52.0:
+            return "BOT"
+        return "RIVER"
+    return default_lane
+
+
+def _decompress_zst_bytes(raw_bytes: bytes) -> str:
+    chunks: List[bytes] = []
+    total = 0
+
+    def _accumulate(reader: io.BufferedIOBase | Any) -> None:
+        nonlocal total
+        while True:
+            chunk = reader.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_UNCOMPRESSED_BYTES:
+                raise JsonlParseError(
+                    f"Decompressed .jsonl.zst exceeds {MAX_UNCOMPRESSED_BYTES // (1024 * 1024)} MB limit."
+                )
+            chunks.append(chunk)
+
+    try:
+        if _zstd_lib is not None:
+            dctx = _zstd_lib.ZstdDecompressor()
+            with dctx.stream_reader(io.BytesIO(raw_bytes)) as reader:
+                _accumulate(reader)
+        elif _stdlib_zstd is not None:
+            with _stdlib_zstd.ZstdFile(io.BytesIO(raw_bytes), mode="rb") as reader:
+                _accumulate(reader)
+        else:
+            raise JsonlParseError(
+                "Zstandard (.zst) support requires Python 3.14+ or the 'zstandard' package."
+            )
+    except JsonlParseError:
+        raise
+    except Exception as exc:
+        raise JsonlParseError(f"Corrupted Zstandard (.zst) archive: {exc}") from exc
+
+    return b"".join(chunks).decode("utf-8", errors="replace")
 
 
 def decode_jsonl_payload(raw_bytes: bytes) -> str:
-    """Safely decode raw .jsonl or .zip containing .jsonl into UTF-8 text with size guards."""
+    """Safely decode raw .jsonl, .zip, or .jsonl.zst payloads into UTF-8 text with size guards."""
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise JsonlParseError(
             f"Payload exceeds maximum allowed upload size ({MAX_UPLOAD_BYTES // (1024 * 1024)} MB)."
         )
+    if raw_bytes[:4] == ZSTD_MAGIC:
+        return _decompress_zst_bytes(raw_bytes)
     if raw_bytes[:2] == b"PK":
         try:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
@@ -129,10 +237,11 @@ def parse_grid_jsonl_lines(
     data_source: str = "Uploaded GRID JSONL",
 ) -> ParsedSeries:
     """
-    Parse official GRID Series Events JSONL records into a structured ParsedSeries.
+    Parse official GRID Series Events JSONL records (including stl-hackathon-2026-grid-starter
+    .jsonl.zst streams) into a structured ParsedSeries.
 
     Supports both GRID's nested transaction envelope (`{"occurredAt": ..., "events": [...]}`)
-    and flat event records (`{"type": "...", "timestampSec": ...}`).
+    and simplified/flat event records (`{"type": "...", "timestampSec": ...}`).
     """
     series_id = "unknown-series"
     tournament_name = "Pro Tournament"
@@ -147,6 +256,10 @@ def parse_grid_jsonl_lines(
     games_map: Dict[int, GameDraft] = {}
     game_start_ts: Dict[int, float] = {}
     first_blood_seen: Dict[int, bool] = {}
+    side_by_team_in_game: Dict[Tuple[int, str], Side] = {}
+    reconciled_draft_games: Set[int] = set()
+    gold_15_snapshots: Dict[int, Dict[Tuple[str, int], int]] = {}
+
     macro_events: List[MacroEvent] = []
     player_stats_map: Dict[Tuple[int, str], PlayerGameStat] = {}
     player_team_lookup: Dict[str, str] = {}
@@ -162,11 +275,18 @@ def parse_grid_jsonl_lines(
                 blue_team_id=b_id or blue_team_id,
                 red_team_id=r_id or red_team_id,
             )
+        else:
+            if b_id:
+                games_map[gnum].blue_team_id = b_id
+            if r_id:
+                games_map[gnum].red_team_id = r_id
         return games_map[gnum]
 
     def resolve_side(team_id: Optional[str], side_hint: Optional[str], game: GameDraft) -> Side:
         if side_hint:
             return _normalize_side(side_hint)
+        if team_id and (game.game_number, team_id) in side_by_team_in_game:
+            return side_by_team_in_game[(game.game_number, team_id)]
         if team_id and team_id == game.red_team_id:
             return "RED"
         if team_id and team_id == game.blue_team_id:
@@ -175,18 +295,229 @@ def parse_grid_jsonl_lines(
             return "RED"
         return "BLUE"
 
-    def resolve_timestamp_sec(ev: Dict[str, Any], envelope_ts: Optional[float], gnum: int) -> float:
+    def resolve_timestamp_sec(
+        ev: Dict[str, Any],
+        envelope_ts: Optional[float],
+        gnum: int,
+        ss_clock_sec: Optional[float] = None,
+    ) -> float:
         for key in ("timestampSec", "gameTimeSec"):
             if key in ev and ev[key] is not None:
                 try:
                     return max(0.0, float(ev[key]))
                 except (TypeError, ValueError):
                     pass
+        if ss_clock_sec is not None and ss_clock_sec > 0:
+            return round(ss_clock_sec, 1)
         ev_ts = _parse_iso_ts(ev.get("occurredAt")) or envelope_ts
         start = game_start_ts.get(gnum)
         if ev_ts is not None and start is not None:
             return max(0.0, round(ev_ts - start, 1))
         return 0.0
+
+    def apply_series_state(ev: Dict[str, Any]) -> Tuple[int, Optional[float]]:
+        nonlocal series_format, series_date, blue_team_id, blue_team_name, red_team_id, red_team_name
+        ss = ev.get("seriesState")
+        if not isinstance(ss, dict):
+            return current_game_num, None
+
+        fmt = _normalize_format(ss.get("format"))
+        if fmt:
+            series_format = fmt
+        if ss.get("startedAt"):
+            series_date = str(ss["startedAt"])[:10]
+
+        ss_teams = ss.get("teams")
+        if isinstance(ss_teams, list) and len(ss_teams) >= 2:
+            t0, t1 = ss_teams[0], ss_teams[1]
+            if isinstance(t0, dict) and blue_team_id == "TEAM_BLUE":
+                blue_team_id = str(t0.get("id") or blue_team_id)
+                blue_team_name = str(t0.get("name") or blue_team_id).strip()
+            if isinstance(t1, dict) and red_team_id == "TEAM_RED":
+                red_team_id = str(t1.get("id") or red_team_id)
+                red_team_name = str(t1.get("name") or red_team_id).strip()
+
+        games_list = ss.get("games")
+        if not isinstance(games_list, list) or not games_list:
+            return current_game_num, None
+
+        active_gnum = current_game_num
+        active_clock: Optional[float] = None
+
+        for g_obj in games_list:
+            if not isinstance(g_obj, dict):
+                continue
+            try:
+                gnum = max(1, min(5, int(g_obj.get("sequenceNumber") or active_gnum)))
+            except (TypeError, ValueError):
+                gnum = active_gnum
+            active_gnum = gnum
+
+            clk = g_obj.get("clock")
+            if isinstance(clk, dict) and clk.get("currentSeconds") is not None:
+                try:
+                    active_clock = float(clk["currentSeconds"])
+                except (TypeError, ValueError):
+                    pass
+
+            b_id: Optional[str] = None
+            r_id: Optional[str] = None
+            g_teams = g_obj.get("teams") or []
+            if isinstance(g_teams, list):
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    tname = str(tm.get("name") or "").strip()
+                    if tid and tname:
+                        if tid == blue_team_id:
+                            blue_team_name = tname
+                        elif tid == red_team_id:
+                            red_team_name = tname
+                    raw_side = tm.get("side")
+                    if raw_side and tid:
+                        ns = _normalize_side(raw_side)
+                        side_by_team_in_game[(gnum, tid)] = ns
+                        if ns == "BLUE":
+                            b_id = tid
+                        else:
+                            r_id = tid
+
+                    for idx, p in enumerate(tm.get("players") or []):
+                        if not isinstance(p, dict):
+                            continue
+                        pname = str(p.get("name") or "").strip()
+                        if pname and tid:
+                            player_team_lookup[pname] = tid
+                            if pname not in player_role_lookup:
+                                player_role_lookup[pname] = ROLE_ORDER[idx % 5]
+
+            game = ensure_game(gnum, b_id, r_id)
+
+            # Capture @15m (900s) netWorth snapshot once per game
+            if active_clock is not None and active_clock >= 900.0 and gnum not in gold_15_snapshots and isinstance(g_teams, list) and len(g_teams) == 2:
+                snap: Dict[Tuple[str, int], int] = {}
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    for idx, p in enumerate(tm.get("players") or []):
+                        if isinstance(p, dict) and p.get("netWorth") is not None:
+                            try:
+                                snap[(tid, idx)] = int(p["netWorth"])
+                            except (TypeError, ValueError):
+                                pass
+                if snap:
+                    gold_15_snapshots[gnum] = snap
+
+            # Reconcile canonical draftActions & player stats when full draft or game-end state is present
+            draft_actions = g_obj.get("draftActions") or []
+            has_roster_chars = isinstance(g_teams, list) and any(
+                isinstance(p, dict) and isinstance(p.get("character"), dict) and p["character"].get("name")
+                for tm in g_teams if isinstance(tm, dict)
+                for p in (tm.get("players") or [])
+            )
+            if has_roster_chars and isinstance(draft_actions, list) and len(draft_actions) >= 10:
+                champ_to_player: Dict[Tuple[str, str], Tuple[str, Role, str]] = {}
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    for idx, p in enumerate(tm.get("players") or []):
+                        if not isinstance(p, dict):
+                            continue
+                        pname = str(p.get("name") or p.get("id") or "Unknown").strip()
+                        role = _normalize_role(p.get("role"), idx)
+                        cname = _extract_name(p.get("character"))
+                        if tid and cname:
+                            champ_to_player[(tid, cname.lower())] = (pname, role, str(p.get("id") or pname.lower()))
+
+                new_blue_bans: List[str] = []
+                new_red_bans: List[str] = []
+                new_blue_picks: List[DraftPick] = []
+                new_red_picks: List[DraftPick] = []
+                sorted_actions = sorted(
+                    [da for da in draft_actions if isinstance(da, dict)],
+                    key=lambda x: int(x.get("sequenceNumber") or 0),
+                )
+                for da in sorted_actions:
+                    dtype = str(da.get("type") or "").lower()
+                    drafter = da.get("drafter") if isinstance(da.get("drafter"), dict) else {}
+                    draftable = da.get("draftable") if isinstance(da.get("draftable"), dict) else {}
+                    dtid = str(drafter.get("id") or "")
+                    cname = _extract_name(draftable)
+                    if not cname:
+                        continue
+                    side = resolve_side(dtid, None, game)
+                    if dtype == "ban":
+                        if side == "BLUE":
+                            new_blue_bans.append(cname)
+                        else:
+                            new_red_bans.append(cname)
+                    elif dtype == "pick":
+                        pinfo = champ_to_player.get((dtid, cname.lower()))
+                        pick_list = new_blue_picks if side == "BLUE" else new_red_picks
+                        if pinfo:
+                            pname, prole, _ = pinfo
+                        else:
+                            pname = "Unknown"
+                            prole = ROLE_ORDER[len(pick_list) % 5]
+                        pick = DraftPick(
+                            champion=cname,
+                            role=prole,
+                            player_name=pname,
+                            side=side,
+                            order=len(new_blue_picks) + len(new_red_picks) + 1,
+                        )
+                        pick_list.append(pick)
+
+                if new_blue_picks or new_red_picks:
+                    game.blue_bans = new_blue_bans
+                    game.red_bans = new_red_bans
+                    game.blue_picks = new_blue_picks
+                    game.red_picks = new_red_picks
+                    reconciled_draft_games.add(gnum)
+
+            # Populate authoritative player boxscore if finished or ended
+            if g_obj.get("finished") and isinstance(g_teams, list) and has_roster_chars:
+                snap_15 = gold_15_snapshots.get(gnum, {})
+                team_ids_in_g = [str(tm.get("id") or "") for tm in g_teams if isinstance(tm, dict)]
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    won_tm = bool(tm.get("won"))
+                    if won_tm and tm.get("side"):
+                        game.winner_side = _normalize_side(tm.get("side"))
+                    opp_tid = next((x for x in team_ids_in_g if x and x != tid), "")
+                    for idx, p in enumerate(tm.get("players") or []):
+                        if not isinstance(p, dict):
+                            continue
+                        pname = str(p.get("name") or "").strip()
+                        cname = _extract_name(p.get("character"))
+                        if not pname or not cname:
+                            continue
+                        role = _normalize_role(p.get("role"), idx)
+                        gd15 = 0
+                        if (tid, idx) in snap_15 and (opp_tid, idx) in snap_15:
+                            gd15 = snap_15[(tid, idx)] - snap_15[(opp_tid, idx)]
+                        key = (gnum, pname)
+                        player_stats_map[key] = PlayerGameStat(
+                            game_number=gnum,
+                            team_id=tid,
+                            player_id=str(p.get("id") or pname.lower()),
+                            player_name=pname,
+                            role=role,
+                            champion=cname,
+                            won=won_tm,
+                            kills=int(p.get("kills") or 0),
+                            deaths=int(p.get("deaths") or 0),
+                            assists=int(p.get("killAssistsGiven") or 0),
+                            cs_at_15=0,
+                            gold_diff_at_15=gd15,
+                        )
+
+        return active_gnum, active_clock
 
     for line_no, raw_line in enumerate(lines, start=1):
         line = raw_line.strip()
@@ -211,42 +542,55 @@ def parse_grid_jsonl_lines(
 
         for ev in events_to_process:
             ev_type = str(ev.get("type") or ev.get("action") or "").lower()
+            if "!" in ev_type:
+                # Official GRID rollback transaction (e.g., player-!purchased-item, series-!started-game)
+                continue
+
             actor = ev.get("actor") if isinstance(ev.get("actor"), dict) else {}
             target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
             actor_state = actor.get("state") if isinstance(actor.get("state"), dict) else {}
             target_state = target.get("state") if isinstance(target.get("state"), dict) else {}
 
+            ss_gnum, ss_clock_sec = apply_series_state(ev)
             if ev.get("gameNumber") is not None:
                 try:
                     current_game_num = max(1, min(5, int(ev["gameNumber"])))
                 except (TypeError, ValueError):
-                    pass
+                    current_game_num = ss_gnum
+            else:
+                current_game_num = ss_gnum
 
             if ev_type in ("series-started", "tournament-started-series", "series-metadata"):
-                series_id = str(ev.get("seriesId") or target.get("id") or series_id)
+                series_id = str(ev.get("seriesId") or (target.get("id") if target.get("type") == "series" else "") or series_id)
+                actor_type = str(actor.get("type") or "").lower()
                 tournament_name = str(
                     ev.get("tournamentName")
                     or target_state.get("tournamentName")
+                    or (actor_state.get("name") if actor_type == "tournament" else None)
                     or tournament_name
-                )
+                ).strip()
                 series_date = str(
                     ev.get("date")
                     or (str(record.get("occurredAt") or "")[:10])
                     or series_date
                 )
-                fmt = str(ev.get("format") or target_state.get("format") or series_format)
-                if fmt in ("Bo3", "Bo5"):
-                    series_format = fmt  # type: ignore[assignment]
+                fmt = _normalize_format(
+                    ev.get("format")
+                    or target_state.get("format")
+                    or (ev.get("seriesState") or {}).get("format")
+                )
+                if fmt:
+                    series_format = fmt
                 patch = str(ev.get("patch") or patch)
 
                 teams = ev.get("teams") or target_state.get("teams") or []
                 if isinstance(teams, list) and len(teams) >= 2:
                     if isinstance(teams[0], dict):
                         blue_team_id = str(teams[0].get("id") or blue_team_id)
-                        blue_team_name = str(teams[0].get("name") or blue_team_id)
+                        blue_team_name = str(teams[0].get("name") or blue_team_id).strip()
                     if isinstance(teams[1], dict):
                         red_team_id = str(teams[1].get("id") or red_team_id)
-                        red_team_name = str(teams[1].get("name") or red_team_id)
+                        red_team_name = str(teams[1].get("name") or red_team_id).strip()
                 if isinstance(teams, list):
                     for team in teams:
                         if not isinstance(team, dict):
@@ -255,7 +599,7 @@ def parse_grid_jsonl_lines(
                         for idx, p in enumerate(team.get("players") or []):
                             if not isinstance(p, dict):
                                 continue
-                            pname = str(p.get("name") or p.get("id") or "")
+                            pname = str(p.get("name") or p.get("id") or "").strip()
                             if pname and t_id:
                                 player_team_lookup[pname] = t_id
                                 player_role_lookup[pname] = _normalize_role(p.get("role"), idx)
@@ -267,14 +611,16 @@ def parse_grid_jsonl_lines(
                 except (TypeError, ValueError):
                     gnum = current_game_num
                 current_game_num = gnum
-                b_id = str(ev.get("blueTeamId") or blue_team_id)
-                r_id = str(ev.get("redTeamId") or red_team_id)
+                b_id = str(ev.get("blueTeamId")) if ev.get("blueTeamId") else None
+                r_id = str(ev.get("redTeamId")) if ev.get("redTeamId") else None
                 ensure_game(gnum, b_id, r_id)
                 ts = _parse_iso_ts(ev.get("occurredAt")) or envelope_ts
                 if ts is not None:
                     game_start_ts[gnum] = ts
 
-            elif ev_type in ("team-banned-champion", "champion-banned"):
+            elif ev_type in ("team-banned-champion", "team-banned-character", "champion-banned"):
+                if current_game_num in reconciled_draft_games:
+                    continue
                 game = ensure_game(current_game_num)
                 team_id = str(ev.get("teamId") or actor.get("id") or actor_state.get("teamId") or "")
                 side = resolve_side(team_id, ev.get("side") or actor_state.get("side"), game)
@@ -284,21 +630,26 @@ def parse_grid_jsonl_lines(
                     or _extract_name(target)
                 ).strip()
                 if champ:
-                    if side == "BLUE":
-                        game.blue_bans.append(champ)
-                    else:
-                        game.red_bans.append(champ)
+                    target_bans = game.blue_bans if side == "BLUE" else game.red_bans
+                    if champ not in target_bans:
+                        target_bans.append(champ)
 
-            elif ev_type in ("team-picked-champion", "player-picked-champion", "champion-picked"):
+            elif ev_type in (
+                "team-picked-champion",
+                "team-picked-character",
+                "player-picked-champion",
+                "player-picked-character",
+                "champion-picked",
+            ):
+                if current_game_num in reconciled_draft_games:
+                    continue
                 game = ensure_game(current_game_num)
-                player_name = str(
-                    ev.get("playerName")
-                    or actor_state.get("name")
-                    or _extract_name(actor)
-                    or "Unknown"
-                )
+                actor_type = str(actor.get("type") or "").lower()
+                raw_pname = ev.get("playerName") or ("" if actor_type == "team" else actor_state.get("name") or _extract_name(actor))
+                player_name = str(raw_pname or "Unknown").strip() or "Unknown"
                 team_id = str(
                     ev.get("teamId")
+                    or (actor.get("id") if actor_type == "team" else "")
                     or actor_state.get("teamId")
                     or player_team_lookup.get(player_name)
                     or ""
@@ -323,10 +674,12 @@ def parse_grid_jsonl_lines(
                     side=side,
                     order=int(ev.get("order") or (len(game.blue_picks) + len(game.red_picks) + 1)),
                 )
-                if side == "BLUE":
-                    game.blue_picks.append(pick)
-                else:
-                    game.red_picks.append(pick)
+                existing_champions = {p.champion.lower() for p in (game.blue_picks if side == "BLUE" else game.red_picks)}
+                if champ.lower() not in existing_champions:
+                    if side == "BLUE":
+                        game.blue_picks.append(pick)
+                    else:
+                        game.red_picks.append(pick)
 
                 if player_name != "Unknown":
                     resolved_tid = team_id or (game.blue_team_id if side == "BLUE" else game.red_team_id)
@@ -347,21 +700,27 @@ def parse_grid_jsonl_lines(
 
             elif ev_type in ("player-killed-player", "champion-kill"):
                 game = ensure_game(current_game_num)
-                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num)
-                killer = str(ev.get("killer") or actor_state.get("name") or _extract_name(actor) or "")
-                victim = str(ev.get("victim") or target_state.get("name") or _extract_name(target) or "")
+                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num, ss_clock_sec)
+                killer = str(ev.get("killer") or actor_state.get("name") or _extract_name(actor) or "").strip()
+                victim = str(ev.get("victim") or target_state.get("name") or _extract_name(target) or "").strip()
                 team_id = str(ev.get("teamId") or actor_state.get("teamId") or player_team_lookup.get(killer) or game.blue_team_id)
                 side = resolve_side(team_id, ev.get("side") or actor_state.get("side"), game)
-                lane = str(ev.get("lane") or "MID").upper()
-                if lane not in LANE_DEFAULT_COORDS:
-                    lane = "MID"
-                x = ev.get("x")
-                y = ev.get("y")
-                if x is None or y is None:
-                    x, y = LANE_DEFAULT_COORDS[lane]
 
-                is_fb = bool(ev.get("isFirstBlood")) or not first_blood_seen.get(current_game_num, False)
-                if is_fb:
+                pos = ((actor_state.get("game") or {}) if isinstance(actor_state.get("game"), dict) else {}).get("position") or {}
+                norm_coords = _normalize_coords(
+                    ev.get("x") if ev.get("x") is not None else pos.get("x"),
+                    ev.get("y") if ev.get("y") is not None else pos.get("y"),
+                )
+                lane = _infer_lane(ev.get("lane"), None, norm_coords, default_lane="MID")
+                cx, cy = norm_coords if norm_coords else LANE_DEFAULT_COORDS.get(lane, LANE_DEFAULT_COORDS["MID"])
+
+                actor_delta_game = ((actor.get("stateDelta") or {}).get("game") or {}) if isinstance(actor.get("stateDelta"), dict) else {}
+                is_fb = (
+                    bool(ev.get("isFirstBlood"))
+                    or bool(actor_delta_game.get("firstKill"))
+                    or not first_blood_seen.get(current_game_num, False)
+                )
+                if is_fb and not first_blood_seen.get(current_game_num, False):
                     first_blood_seen[current_game_num] = True
                     macro_events.append(
                         MacroEvent(
@@ -373,8 +732,8 @@ def parse_grid_jsonl_lines(
                             lane=lane,  # type: ignore[arg-type]
                             actor_name=killer or None,
                             target_name=victim or None,
-                            x=float(x),
-                            y=float(y),
+                            x=cx,
+                            y=cy,
                         )
                     )
                 macro_events.append(
@@ -387,8 +746,8 @@ def parse_grid_jsonl_lines(
                         lane=lane,  # type: ignore[arg-type]
                         actor_name=killer or None,
                         target_name=victim or None,
-                        x=float(x),
-                        y=float(y),
+                        x=cx,
+                        y=cy,
                     )
                 )
                 if (current_game_num, killer) in player_stats_map:
@@ -396,10 +755,14 @@ def parse_grid_jsonl_lines(
                 if (current_game_num, victim) in player_stats_map:
                     player_stats_map[(current_game_num, victim)].deaths += 1
                 for assist_name in ev.get("assists") or []:
-                    if (current_game_num, assist_name) in player_stats_map:
-                        player_stats_map[(current_game_num, assist_name)].assists += 1
+                    aname = str(assist_name).strip()
+                    if (current_game_num, aname) in player_stats_map:
+                        player_stats_map[(current_game_num, aname)].assists += 1
 
-            elif ev_type in (
+            elif (
+                ev_type.startswith("player-completed-slay")
+                and any(k in ev_type for k in ("voidgrub", "herald", "baron", "dragon", "drake"))
+            ) or ev_type in (
                 "team-killed-dragon",
                 "player-killed-dragon",
                 "team-killed-voidgrub",
@@ -411,8 +774,8 @@ def parse_grid_jsonl_lines(
                 "player-killed-baron",
             ):
                 game = ensure_game(current_game_num)
-                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num)
-                if "dragon" in ev_type:
+                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num, ss_clock_sec)
+                if "dragon" in ev_type or "drake" in ev_type:
                     mtype = "dragon"
                     dx, dy = (66.0, 68.0)
                 elif "voidgrub" in ev_type:
@@ -425,8 +788,21 @@ def parse_grid_jsonl_lines(
                     mtype = "baron"
                     dx, dy = (33.0, 31.0)
 
-                team_id = str(ev.get("teamId") or actor_state.get("teamId") or actor.get("id") or game.blue_team_id)
+                actor_name = _extract_name(actor)
+                team_id = str(
+                    ev.get("teamId")
+                    or actor_state.get("teamId")
+                    or player_team_lookup.get(actor_name)
+                    or actor.get("id")
+                    or game.blue_team_id
+                )
                 side = resolve_side(team_id, ev.get("side") or actor_state.get("side"), game)
+                pos = ((actor_state.get("game") or {}) if isinstance(actor_state.get("game"), dict) else {}).get("position") or {}
+                norm_coords = _normalize_coords(
+                    ev.get("x") if ev.get("x") is not None else pos.get("x"),
+                    ev.get("y") if ev.get("y") is not None else pos.get("y"),
+                )
+                cx, cy = norm_coords if norm_coords else (dx, dy)
                 macro_events.append(
                     MacroEvent(
                         game_number=current_game_num,
@@ -435,21 +811,31 @@ def parse_grid_jsonl_lines(
                         team_id=team_id,
                         side=side,
                         lane="RIVER",
-                        actor_name=_extract_name(actor) or None,
-                        x=float(ev.get("x") if ev.get("x") is not None else dx),
-                        y=float(ev.get("y") if ev.get("y") is not None else dy),
+                        actor_name=actor_name or None,
+                        x=cx,
+                        y=cy,
                     )
                 )
 
             elif ev_type in ("player-destroyed-tower", "team-destroyed-tower"):
                 game = ensure_game(current_game_num)
-                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num)
-                team_id = str(ev.get("teamId") or actor_state.get("teamId") or actor.get("id") or game.blue_team_id)
+                t_sec = resolve_timestamp_sec(ev, envelope_ts, current_game_num, ss_clock_sec)
+                actor_name = _extract_name(actor)
+                team_id = str(
+                    ev.get("teamId")
+                    or actor_state.get("teamId")
+                    or player_team_lookup.get(actor_name)
+                    or actor.get("id")
+                    or game.blue_team_id
+                )
                 side = resolve_side(team_id, ev.get("side") or actor_state.get("side"), game)
-                lane = str(ev.get("lane") or "BOT").upper()
-                if lane not in LANE_DEFAULT_COORDS:
-                    lane = "BOT"
-                dx, dy = LANE_DEFAULT_COORDS[lane]
+                pos = ((actor_state.get("game") or {}) if isinstance(actor_state.get("game"), dict) else {}).get("position") or {}
+                norm_coords = _normalize_coords(
+                    ev.get("x") if ev.get("x") is not None else pos.get("x"),
+                    ev.get("y") if ev.get("y") is not None else pos.get("y"),
+                )
+                lane = _infer_lane(ev.get("lane"), target.get("id"), norm_coords, default_lane="BOT")
+                cx, cy = norm_coords if norm_coords else LANE_DEFAULT_COORDS.get(lane, LANE_DEFAULT_COORDS["BOT"])
                 macro_events.append(
                     MacroEvent(
                         game_number=current_game_num,
@@ -458,14 +844,15 @@ def parse_grid_jsonl_lines(
                         team_id=team_id,
                         side=side,
                         lane=lane,  # type: ignore[arg-type]
-                        x=float(ev.get("x") if ev.get("x") is not None else dx),
-                        y=float(ev.get("y") if ev.get("y") is not None else dy),
+                        actor_name=actor_name or None,
+                        x=cx,
+                        y=cy,
                     )
                 )
 
             elif ev_type == "player-game-stats":
                 gnum = int(ev.get("gameNumber") or current_game_num)
-                pname = str(ev.get("playerName") or "")
+                pname = str(ev.get("playerName") or "").strip()
                 if pname:
                     key = (gnum, pname)
                     existing = player_stats_map.get(key)
@@ -487,24 +874,32 @@ def parse_grid_jsonl_lines(
                         gold_diff_at_15=int(ev.get("goldDiffAt15", 0)),
                     )
 
-            elif ev_type in ("game-ended", "team-won-game"):
-                gnum = int(ev.get("gameNumber") or current_game_num)
+            elif ev_type in ("game-ended", "team-won-game", "series-ended-game"):
+                gnum = int(ev.get("gameNumber") or ss_gnum or current_game_num)
                 game = ensure_game(gnum)
-                win_tid = str(ev.get("winnerTeamId") or target.get("id") or actor.get("id") or "")
-                win_side = ev.get("winnerSide")
+                win_tid = str(
+                    ev.get("winnerTeamId")
+                    or (actor.get("id") if ev_type == "team-won-game" else "")
+                    or target.get("id")
+                    or ""
+                )
+                win_side = ev.get("winnerSide") or (actor_state.get("side") if ev_type == "team-won-game" else None)
                 if win_side:
                     game.winner_side = _normalize_side(win_side)
                 elif win_tid == game.red_team_id:
                     game.winner_side = "RED"
-                else:
+                elif win_tid == game.blue_team_id:
                     game.winner_side = "BLUE"
 
                 dur = ev.get("durationSec")
                 if dur is not None:
                     game.duration_seconds = max(0, int(dur))
+                elif ss_clock_sec is not None and ss_clock_sec > 0:
+                    game.duration_seconds = int(ss_clock_sec)
                 else:
-                    t_sec = resolve_timestamp_sec(ev, envelope_ts, gnum)
-                    game.duration_seconds = int(t_sec) if t_sec > 0 else 0
+                    t_sec = resolve_timestamp_sec(ev, envelope_ts, gnum, ss_clock_sec)
+                    if t_sec > 0:
+                        game.duration_seconds = int(t_sec)
 
                 winning_team_id = game.blue_team_id if game.winner_side == "BLUE" else game.red_team_id
                 for (pg, _), stat in player_stats_map.items():

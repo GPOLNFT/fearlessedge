@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="FearlessEdge Tests (pytest)" type="tests" factoryName="py.test">
+    <module name="fearlessedge" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
+    <option name="_new_targetType" value="&quot;PATH&quot;" />
+    <option name="_new_target" value="&quot;$PROJECT_DIR$/backend/tests&quot;" />
+    <method v="2" />
+  </configuration>
+</component>

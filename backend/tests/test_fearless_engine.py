@@ -348,3 +348,188 @@ def test_champion_coverage_and_sample_download():
         assert dl.status_code == 200
         assert "attachment" in dl.headers.get("content-disposition", "")
         assert "tournament-started-series" in dl.text
+
+
+def test_official_starter_zst_upload_and_draft_edge():
+    import json
+    import zstandard as zstd
+
+    LIVE_STORE.series_by_id.clear()
+    LIVE_STORE.team_names.clear()
+
+    # Simulated Cloud9 stl-hackathon-2026-grid-starter .jsonl.zst stream
+    events_lines = [
+        {
+            "seriesId": "2759999",
+            "occurredAt": "2025-02-03T00:08:00.000Z",
+            "events": [
+                {
+                    "type": "tournament-started-series",
+                    "actor": {"type": "tournament", "id": "775633", "state": {"name": "LTA North - Split 1 2025"}},
+                    "target": {"type": "series", "id": "2759999", "state": {"id": "2759999", "format": "best-of-3"}},
+                    "seriesState": {
+                        "id": "2759999",
+                        "format": "best-of-3",
+                        "startedAt": "2025-02-03T00:08:00.000Z",
+                        "teams": [{"id": "47351", "name": "Cloud9 Kia"}, {"id": "340", "name": "FlyQuest"}],
+                    },
+                }
+            ],
+        },
+        {
+            "seriesId": "2759999",
+            "occurredAt": "2025-02-03T00:15:00.000Z",
+            "events": [
+                {
+                    "type": "team-banned-character",
+                    "actor": {"type": "team", "id": "340", "state": {"side": "blue"}},
+                    "target": {"type": "character", "state": {"name": "Aurora"}},
+                },
+                {
+                    "type": "team-picked-character",
+                    "actor": {"type": "team", "id": "47351", "state": {"side": "red"}},
+                    "target": {"type": "character", "state": {"name": "Jayce"}},
+                },
+                {
+                    "type": "player-!purchased-item",
+                    "actor": {"type": "player", "state": {"name": "Thanatos"}},
+                },
+            ],
+        },
+        {
+            "seriesId": "2759999",
+            "occurredAt": "2025-02-03T00:30:00.000Z",
+            "events": [
+                {
+                    "type": "player-completed-slayVoidGrub",
+                    "actor": {"type": "player", "id": "20697", "state": {"name": "Blaber", "teamId": "47351", "side": "red", "game": {"position": {"x": 4500.0, "y": 10500.0}}}},
+                    "seriesState": {"games": [{"sequenceNumber": 1, "clock": {"currentSeconds": 390}, "teams": [{"id": "340", "side": "blue"}, {"id": "47351", "side": "red"}]}]},
+                },
+                {
+                    "type": "player-completed-slayHextechDrake",
+                    "actor": {"type": "player", "id": "20697", "state": {"name": "Blaber", "teamId": "47351", "side": "red", "game": {"position": {"x": 9800.0, "y": 4200.0}}}},
+                    "seriesState": {"games": [{"sequenceNumber": 1, "clock": {"currentSeconds": 420}, "teams": [{"id": "340", "side": "blue"}, {"id": "47351", "side": "red"}]}]},
+                },
+                {
+                    "type": "player-killed-player",
+                    "actor": {"type": "player", "id": "20697", "state": {"name": "Loki ", "teamId": "47351", "side": "red", "game": {"position": {"x": 7500.0, "y": 7500.0}}}, "stateDelta": {"game": {"firstKill": True}}},
+                    "target": {"type": "player", "state": {"name": "Quad"}},
+                    "seriesState": {
+                        "games": [
+                            {
+                                "sequenceNumber": 1,
+                                "clock": {"currentSeconds": 905},
+                                "teams": [
+                                    {"id": "340", "side": "blue", "players": [{"name": "Bwipo", "netWorth": 4900}, {"name": "Inspired", "netWorth": 4800}, {"name": "Quad", "netWorth": 5000}, {"name": "Massu", "netWorth": 5100}, {"name": "Busio", "netWorth": 3200}]},
+                                    {"id": "47351", "side": "red", "players": [{"name": "Thanatos", "netWorth": 5400}, {"name": "Blaber", "netWorth": 5000}, {"name": "Loki ", "netWorth": 5600}, {"name": "Zven", "netWorth": 5300}, {"name": "Vulcan", "netWorth": 3400}]},
+                                ],
+                            }
+                        ]
+                    },
+                },
+            ],
+        },
+        {
+            "seriesId": "2759999",
+            "occurredAt": "2025-02-03T00:55:00.000Z",
+            "events": [
+                {
+                    "type": "series-ended-game",
+                    "seriesState": {
+                        "format": "best-of-3",
+                        "games": [
+                            {
+                                "sequenceNumber": 1,
+                                "finished": True,
+                                "clock": {"currentSeconds": 1820},
+                                "draftActions": [
+                                    {"sequenceNumber": 1, "type": "ban", "drafter": {"id": "340"}, "draftable": {"name": "Aurora"}},
+                                    {"sequenceNumber": 2, "type": "ban", "drafter": {"id": "47351"}, "draftable": {"name": "Ashe"}},
+                                    {"sequenceNumber": 7, "type": "pick", "drafter": {"id": "340"}, "draftable": {"name": "K'Sante"}},
+                                    {"sequenceNumber": 8, "type": "pick", "drafter": {"id": "47351"}, "draftable": {"name": "Jayce"}},
+                                    {"sequenceNumber": 9, "type": "pick", "drafter": {"id": "47351"}, "draftable": {"name": "Vi"}},
+                                    {"sequenceNumber": 10, "type": "pick", "drafter": {"id": "340"}, "draftable": {"name": "Zyra"}},
+                                    {"sequenceNumber": 11, "type": "pick", "drafter": {"id": "340"}, "draftable": {"name": "Cassiopeia"}},
+                                    {"sequenceNumber": 12, "type": "pick", "drafter": {"id": "47351"}, "draftable": {"name": "Azir"}},
+                                    {"sequenceNumber": 17, "type": "pick", "drafter": {"id": "47351"}, "draftable": {"name": "Ezreal"}},
+                                    {"sequenceNumber": 18, "type": "pick", "drafter": {"id": "340"}, "draftable": {"name": "Corki"}},
+                                    {"sequenceNumber": 19, "type": "pick", "drafter": {"id": "340"}, "draftable": {"name": "Rell"}},
+                                    {"sequenceNumber": 20, "type": "pick", "drafter": {"id": "47351"}, "draftable": {"name": "Leona"}},
+                                ],
+                                "teams": [
+                                    {
+                                        "id": "340",
+                                        "name": "FlyQuest",
+                                        "side": "blue",
+                                        "won": False,
+                                        "players": [
+                                            {"name": "Bwipo", "character": {"name": "K'Sante"}, "kills": 1, "deaths": 3, "killAssistsGiven": 2},
+                                            {"name": "Inspired", "character": {"name": "Zyra"}, "kills": 1, "deaths": 4, "killAssistsGiven": 3},
+                                            {"name": "Quad", "character": {"name": "Cassiopeia"}, "kills": 2, "deaths": 3, "killAssistsGiven": 1},
+                                            {"name": "Massu", "character": {"name": "Corki"}, "kills": 2, "deaths": 2, "killAssistsGiven": 2},
+                                            {"name": "Busio", "character": {"name": "Rell"}, "kills": 0, "deaths": 4, "killAssistsGiven": 4},
+                                        ],
+                                    },
+                                    {
+                                        "id": "47351",
+                                        "name": "Cloud9 Kia",
+                                        "side": "red",
+                                        "won": True,
+                                        "players": [
+                                            {"name": "Thanatos", "character": {"name": "Jayce"}, "kills": 4, "deaths": 1, "killAssistsGiven": 6},
+                                            {"name": "Blaber", "character": {"name": "Vi"}, "kills": 3, "deaths": 2, "killAssistsGiven": 8},
+                                            {"name": "Loki ", "character": {"name": "Azir"}, "kills": 5, "deaths": 1, "killAssistsGiven": 5},
+                                            {"name": "Zven", "character": {"name": "Ezreal"}, "kills": 4, "deaths": 1, "killAssistsGiven": 7},
+                                            {"name": "Vulcan", "character": {"name": "Leona"}, "kills": 0, "deaths": 1, "killAssistsGiven": 14},
+                                        ],
+                                    },
+                                ],
+                            }
+                        ],
+                    },
+                }
+            ],
+        },
+    ]
+
+    jsonl_bytes = "\n".join(json.dumps(item) for item in events_lines).encode("utf-8")
+    zst_bytes = zstd.ZstdCompressor().compress(jsonl_bytes)
+
+    with TestClient(app) as client:
+        up = client.post(
+            "/api/upload-jsonl",
+            files={"file": ("events_2759999_grid.jsonl.zst", zst_bytes, "application/zstd")},
+        )
+        assert up.status_code == 200
+        body = up.json()
+        assert body["series_id"] == "2759999"
+        assert body["format"] == "Bo3"
+        assert body["is_synthetic"] is False
+        assert body["blue_team_name"] == "Cloud9 Kia"
+        assert body["red_team_name"] == "FlyQuest"
+        assert len(body["games"]) == 1
+        assert body["games"][0]["winner_side"] == "RED"
+        # First Blood + Hextech Drake + VoidGrub parsed & player whitespace stripped
+        mtypes = {m["event_type"] for m in body["macro_events"]}
+        assert {"first_blood", "dragon", "voidgrub"}.issubset(mtypes)
+        loki_stat = next(ps for ps in body["player_stats"] if ps["player_name"] == "Loki")
+        assert loki_stat["gold_diff_at_15"] == 600
+        assert loki_stat["won"] is True
+
+        sim = client.post(
+            "/api/simulate/fearless",
+            json={
+                "data_mode": "live",
+                "my_team_id": "47351",
+                "opponent_team_id": "340",
+                "series_format": "Bo3",
+                "fearless_mode": "hard",
+                "current_game_number": 2,
+                "prior_games": body["games"],
+            },
+        )
+        assert sim.status_code == 200
+        sim_data = sim.json()
+        assert sim_data["draft_edge"]["is_heuristic"] is True
+        assert 35.0 <= sim_data["draft_edge"]["blue_edge_pct"] <= 65.0
+        assert len(sim_data["how_to_win_insights"]) >= 1

@@ -22,12 +22,12 @@ In Fearless Draft Games 3–5, 20 to 40 champions are permanently locked out, an
 
 ## Data Modes: Demo vs. Live
 - **`DEMO / SYNTHETIC DATA`:** Instant offline-ready experience using 8 seeded GRID-format sample series (`backend/data/`) so anyone can test the full workflow immediately. Clearly labeled synthetic.
-- **`LIVE GRID DATA`:** Uses only official GRID API data (`GRID_API_KEY` in `backend/.env`) or real `.jsonl` / `.zip` match files uploaded by the user. Never mixes or fakes live data.
+- **`LIVE GRID DATA`:** Uses real **`.jsonl.zst`** match archives from Cloud9's official starter repository ([`stl-hackathon-2026-grid-starter`](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol)), user-uploaded `.jsonl`/`.zip` files, or live `GRID_API_KEY` queries (`backend/.env`). Never mixes or fakes live data.
 
-### 30-Second LIVE Mode Test (No API Key Needed)
-1. Open the **GRID & JSONL** tab on https://fearlessedge.vercel.app.
-2. Click **Download Sample `.jsonl`** (or use [backend/data/grid-c9-tl-bo5-01.jsonl](backend/data/grid-c9-tl-bo5-01.jsonl)).
-3. Click **Select `.jsonl` or `.zip` File** and upload it to see FearlessEdge switch into **LIVE GRID DATA** mode.
+### 30-Second LIVE Mode Test with Real Cloud9 Kia Data (No API Key Needed)
+1. Download any real `.jsonl.zst` LoL series (e.g., `events_2754509_grid.jsonl.zst` — *Cloud9 Kia vs FlyQuest*) from [`cloud9esports/stl-hackathon-2026-grid-starter`](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol). *(Per the starter data license, raw `.zst` archives are uploaded dynamically at runtime and excluded from this repository.)*
+2. Open the **GRID & JSONL** tab on https://fearlessedge.vercel.app.
+3. Click **Select `.jsonl.zst` / `.jsonl` / `.zip`** and upload the archive — FearlessEdge decompresses Zstandard, parses picks/bans/roles/`@15m` gold diffs/objectives, and switches to **LIVE GRID DATA** mode automatically.
 
 ---
 

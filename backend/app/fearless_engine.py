@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from datetime import date, datetime, timezone
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Literal, Optional, Set, Tuple
 
 from .champion_meta import analyze_comp, get_champ_meta
 from .draft_rules import (
@@ -19,6 +19,7 @@ from .models import (
     ConfidenceLevel,
     DataMode,
     DataProvenance,
+    DraftEdgeSummary,
     DraftStepAdvice,
     DuoSynergy,
     FearlessSimulationRequest,
@@ -563,6 +564,137 @@ def _build_step_advice(
     )
 
 
+def _compute_draft_edge_and_win_insights(
+    *,
+    my_side: Side,
+    my_team_name: str,
+    opp_team_name: str,
+    blue_picks: List[DraftPick],
+    red_picks: List[DraftPick],
+    blue_comp: CompAnalysis,
+    red_comp: CompAnalysis,
+    my_pools: List[PlayerPoolSummary],
+    opp_pools: List[PlayerPoolSummary],
+    ban_recs: List[BanRecommendation],
+    pick_denial_recs: List[BanRecommendation],
+    opponent_duos: List[DuoSynergy],
+) -> Tuple[DraftEdgeSummary, List[str]]:
+    """
+    Compute a strictly heuristic Draft State Edge indicator and concrete 'How to Win'
+    coaching insights backed by observed pools and current Fearless lockouts.
+    """
+    def _lookup_comfort(picks: List[DraftPick], pools: List[PlayerPoolSummary]) -> float:
+        by_champ = {
+            normalize_champ_key(c.champion): c.comfort_score
+            for p in pools
+            for c in p.champions
+        }
+        scores = [by_champ.get(normalize_champ_key(pk.champion), 50.0) for pk in picks]
+        return (sum(scores) / len(scores)) if scores else 50.0
+
+    blue_pools = my_pools if my_side == "BLUE" else opp_pools
+    red_pools = opp_pools if my_side == "BLUE" else my_pools
+
+    def _side_power(comp: CompAnalysis, picks: List[DraftPick], pools: List[PlayerPoolSummary]) -> float:
+        if comp.picks_count == 0:
+            rem_comfort = sum(p.remaining_comfort_champions for p in pools)
+            return 50.0 + min(6.0, rem_comfort * 0.2)
+        comp_quality = (
+            comp.engage_score * 0.25
+            + comp.frontline_score * 0.25
+            + comp.waveclear_score * 0.20
+            + (comp.early_score + comp.scaling_score) * 0.15
+        )
+        damage_penalty = 0.0
+        if comp.picks_count >= 3 and (comp.ap_count == 0 or (comp.ad_count == 0 and comp.mixed_count == 0)):
+            damage_penalty = 7.5
+        comfort_avg = _lookup_comfort(picks, pools)
+        return comp_quality * 0.35 + comfort_avg * 0.55 - damage_penalty
+
+    blue_raw = _side_power(blue_comp, blue_picks, blue_pools)
+    red_raw = _side_power(red_comp, red_picks, red_pools)
+    diff = max(-14.0, min(14.0, (blue_raw - red_raw) * 0.65))
+    blue_pct = round(50.0 + diff, 1)
+    red_pct = round(100.0 - blue_pct, 1)
+
+    if abs(diff) < 1.5:
+        favored: Literal["BLUE", "RED", "EVEN"] = "EVEN"  # type: ignore[name-defined]
+        headline = "Even Draft State (Heuristic)"
+    elif diff > 0:
+        favored = "BLUE"
+        headline = f"Blue +{diff:.1f}% Draft Edge (Heuristic)"
+    else:
+        favored = "RED"
+        headline = f"Red +{abs(diff):.1f}% Draft Edge (Heuristic)"
+
+    if blue_comp.picks_count == 0 and red_comp.picks_count == 0:
+        blue_rem = sum(p.remaining_comfort_champions for p in blue_pools)
+        red_rem = sum(p.remaining_comfort_champions for p in red_pools)
+        rationale = f"Pre-draft comfort depth: Blue {blue_rem} vs Red {red_rem} open comfort picks."
+    else:
+        rationale = (
+            f"Combines comp engage/frontline/damage mix (Blue {blue_comp.picks_count}p vs Red {red_comp.picks_count}p) "
+            f"with observed player comfort. Not a calibrated win probability."
+        )
+
+    edge = DraftEdgeSummary(
+        blue_edge_pct=blue_pct,
+        red_edge_pct=red_pct,
+        favored_side=favored,
+        headline=headline,
+        rationale=rationale,
+        is_heuristic=True,
+    )
+
+    insights: List[str] = []
+    if ban_recs:
+        top_ban = ban_recs[0]
+        sample_note = f" [{top_ban.sample_size}G sample]" if top_ban.sample_size < 4 else ""
+        insights.append(
+            f"Pinch {top_ban.target_player} ({top_ban.target_role}): Ban {top_ban.champion} to strip "
+            f"{top_ban.comfort_share_removed_pct}% of their remaining comfort pool{sample_note}."
+        )
+
+    opp_comp = red_comp if my_side == "BLUE" else blue_comp
+    if opp_comp.picks_count >= 2 and opp_comp.ap_count == 0:
+        insights.append(
+            f"Punish AD-Heavy Draft: {opp_team_name} has 0 AP carries locked — stack armor & frontline."
+        )
+    elif opp_comp.picks_count >= 3 and opp_comp.engage_score < 25:
+        insights.append(
+            f"Punish Low Engage: {opp_team_name} lacks reliable initiation ({opp_comp.engage_score}%) — control side-waves & Dragon setups."
+        )
+    elif pick_denial_recs:
+        top_deny = pick_denial_recs[0]
+        insights.append(
+            f"Flex / Deny Angle: Pick {top_deny.champion} for {my_team_name} to deny "
+            f"{top_deny.target_player}'s top {top_deny.target_role} fallback."
+        )
+
+    pinched_roles = [
+        p for p in opp_pools if p.depletion_risk in ("CRITICAL", "WARNING") and p.total_unique_champions > 0
+    ]
+    if pinched_roles:
+        tightest = min(pinched_roles, key=lambda p: (p.remaining_comfort_champions, p.remaining_champions))
+        insights.append(
+            f"Fearless Chokepoint: {tightest.player_name} ({tightest.role}) has only "
+            f"{tightest.remaining_comfort_champions} comfort / {tightest.remaining_champions} total champions left."
+        )
+    elif opponent_duos and opponent_duos[0].available_now:
+        duo = opponent_duos[0]
+        insights.append(
+            f"Break Open Duo ({duo.pair_type}): {duo.champ_a} + {duo.champ_b} "
+            f"({duo.win_rate_pct}% WR across {duo.games}G) is still open."
+        )
+
+    if not insights:
+        insights.append(
+            "Insufficient observed match history for counter-plans — import more GRID series in LIVE DATA."
+        )
+
+    return edge, insights[:3]
+
+
 def simulate_fearless_draft(
     store: FearlessDataStore,
     req: FearlessSimulationRequest,
@@ -824,6 +956,21 @@ def simulate_fearless_draft(
         opp_comp=red_comp if req.my_side_current_game == "BLUE" else blue_comp,
     )
 
+    draft_edge, how_to_win = _compute_draft_edge_and_win_insights(
+        my_side=req.my_side_current_game,
+        my_team_name=store.team_names.get(req.my_team_id, req.my_team_id),
+        opp_team_name=store.team_names.get(req.opponent_team_id, req.opponent_team_id),
+        blue_picks=req.current_blue_picks,
+        red_picks=req.current_red_picks,
+        blue_comp=blue_comp,
+        red_comp=red_comp,
+        my_pools=my_pools,
+        opp_pools=opponent_pools,
+        ban_recs=ban_recs,
+        pick_denial_recs=pick_denial_recs,
+        opponent_duos=opponent_duos,
+    )
+
     opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
     my_games, my_series = store.count_team_matches(req.my_team_id)
     total_obs = sum(p.total_games_analyzed for p in opponent_pools) + sum(
@@ -863,6 +1010,8 @@ def simulate_fearless_draft(
         opponent_duos=opponent_duos,
         my_duos=my_duos,
         draft_step_advice=step_advice,
+        draft_edge=draft_edge,
+        how_to_win_insights=how_to_win,
     )
 
 
