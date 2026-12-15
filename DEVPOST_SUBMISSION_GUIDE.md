@@ -22,6 +22,7 @@
 ### Try It Out Links
 - Live App: `https://fearlessedge.vercel.app`
 - GitHub Repo: `https://github.com/GPOLNFT/fearlessedge`
+- Bonus Track Case Study URL: `https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md`
 
 ### Project Story (Copy-Paste into Devpost Description)
 
@@ -64,5 +65,5 @@ Multi-series tournament aggregation directly from `lol/series.csv` tournament fi
 - [ ] **JetBrains Codes Email (within 5 business days):** Redeem codes -> open this repo in **JetBrains PyCharm / WebStorm** + **JetBrains Air** (`https://www.jetbrains.com/air/`)
 - [ ] **Cloud9 Discord (Optional Support):** Join `https://c9.gg/discord`
 - [ ] **YouTube Demo Video (<= 3 min, Public):** Record walkthrough showing Demo + uploading a real Cloud9 `.jsonl.zst` file -> paste YouTube URL into `README.md` and Devpost
-- [ ] **Bonus Track URL (Optional):** Link a short workflow case study or short vertical video showing JetBrains Air + IDE workflow
+- [x] **Bonus Track Case Study Published:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md) (`https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md`)
 - [ ] **Submit on Devpost** before January 12, 2027 (22:00 GMT+3)

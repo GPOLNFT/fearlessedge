@@ -7,6 +7,7 @@
 - **Live Production App:** https://fearlessedge.vercel.app
 - **GitHub Repository:** https://github.com/GPOLNFT/fearlessedge
 - **Hackathon Track:** Cloud9 × JetBrains Sky's The Limit 2026 — Category 2 (*League of Legends: Macro Scouting & Draft Management*)
+- **Bonus Track Case Study (`Best AI-Powered Workflow Story`):** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
 - **40s Walkthrough Video (MP4):** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(playable inside **How to Use** on https://fearlessedge.vercel.app)*
 
 ---
@@ -53,7 +54,7 @@ FearlessEdge is structured cleanly for JetBrains IDEs and **JetBrains Air / Juni
   - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) — Runs the Vite React/TS dev server inside **WebStorm**.
   - [FearlessEdge_Tests.xml](.idea/runConfigurations/FearlessEdge_Tests.xml) — Executes the full `pytest` verification suite in 1 click.
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3–5 simulations, and scouting dossiers directly inside the IDE editor without external tools.
-- **Zero-AI Runtime + AI-Assisted Build Philosophy (Bonus Story):** All stage-time calculations execute deterministically with `$0` LLM API costs, while PyCharm/WebStorm run configs, HTTP client checks, and automated `pytest` + `vitest` test parity keep rule logic identical across Python and TypeScript.
+- **Deterministic Product + AI-Assisted Build ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while AI coding/verification agents + PyCharm/WebStorm run configs diagnosed real Season 2026 `.jsonl.zst` role-order bugs, serverless 404 races, and enforced `11` `pytest` + `6` `vitest` parity checks. *(Final JetBrains IDE / JetBrains Air walkthrough screenshots can be added once hackathon license codes arrive.)*
 
 ---
 
