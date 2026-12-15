@@ -1,131 +1,73 @@
-# FearlessEdge — Pro LoL Fearless Draft War Room & Macro Scouting Engine
+# FearlessEdge
 
-Built for the **Cloud9 × JetBrains "Sky's The Limit" Hackathon** (Category 2: *League of Legends — Macro Scouting, Draft Management & Automated Scouting Reports*).
+**FearlessEdge helps League of Legends coaches see which champions are locked out in a Bo3/Bo5 Fearless Draft series and decide who to ban or pick next in under 30 seconds — using real match data, with zero AI cost.**
 
-- **Live Public Demo:** https://fearlessedge.vercel.app
+- **Live Demo:** https://fearlessedge.vercel.app
 - **GitHub Repository:** https://github.com/GPOLNFT/fearlessedge
-- **Hackathon Page:** https://cloud9.devpost.com
-- **Demo Video (< 3 min):** *(Paste your YouTube / Loom walkthrough link here)*
-
-**FearlessEdge** is a **100% deterministic, zero-AI-credit** tactical scouting and Fearless Draft simulation workstation powered by official **GRID** telemetry (`Central Data GraphQL`, `Series State GraphQL`, and `File Download JSONL`).
+- **Hackathon Submission:** https://cloud9.devpost.com *(Category 2: League of Legends)*
+- **Demo Video (< 3 min):** *(Paste your YouTube / Loom link here)*
 
 ---
 
-## Problem Statement & Target Users
-- **Target Users:** Professional League of Legends head coaches, strategic coaches, and draft analysts preparing for Best-of-3 (Bo3) and Best-of-5 (Bo5) series.
-- **Real Problem:** Under **Fearless Draft** rules, champions picked in earlier games of a series become unavailable for subsequent games. Under 30-second stage draft clocks, coaching staff struggle to track multi-game lockouts, shrinking opponent comfort pools, emerging AD/AP damage skews, and 0–15 minute early-game macro tendencies across 5 enemy roles.
-- **Value Proposition:** FearlessEdge computes Hard/Soft Fearless lockouts, explainable pick/ban recommendations, Game 1→5 pool collapse projections, and early-game macro fingerprints locally in milliseconds with **zero runtime AI API costs**.
+## The Problem (In One Sentence)
+In Fearless Draft Games 3–5, 20 to 40 champions are permanently locked out, and coaches only have **30 seconds on stage** to figure out which enemy players are running out of champions to play.
 
----
-
-## Why Zero-AI Runtime + AI-Accelerated JetBrains Engineering?
-FearlessEdge separates **engineering velocity** from **runtime stage reliability**:
-- **Zero-AI Runtime (For Stage Coaches):** During a live 30-second pick/ban phase, coaches cannot afford LLM latency, hallucinations, or per-token API costs. Every draft validation, comfort score, marginal pinch calculation, and macro aggregation runs deterministically in Python/TypeScript.
-- **JetBrains + AI-Assisted Development Workflow:** The codebase was engineered and verified inside **JetBrains PyCharm / WebStorm** using:
-  - Preconfigured `.idea/runConfigurations/` (`FearlessEdge Backend (FastAPI)` and `FearlessEdge Frontend (Vite)`).
-  - Native **JetBrains HTTP Client** test suite ([backend/fearlessedge.http](backend/fearlessedge.http)) for 1-click API inspection inside the IDE.
-  - AI-assisted specification auditing, backend/frontend rule-engine parity generation (`draft_rules.py` ↔ `draftRules.ts`), and automated `pytest` + `vitest` test authoring.
-
----
-
-## Architecture
-- **Backend (`backend/app/`):** Python 3.12+ / FastAPI + Pydantic + HTTPX
-  - `draft_rules.py`: Single source of truth for the 20-step competitive draft order (`B1–B3 | P1–P3 | B4–B5 | P4–P5`), Hard/Soft Fearless lockouts, and invalid-action rejection.
-  - `champion_meta.py`: Damage type (`AD`/`AP`/`MIXED`/`UTIL`), traits, and blind-pick safety metadata across **125+ LoL champions** including Fearless Game 4/5 pocket picks.
-  - `fearless_engine.py`: Isolated `DEMO` and `LIVE` data stores, Bayesian-smoothed comfort & pinch heuristics, explainable recommendations with sample sizes & confidence levels, observed vs. heuristic macro metrics, and transparent G1→G5 forecasts.
-  - `grid_client.py`: Backend-only `GRID_API_KEY` authentication, bounded retries, strict GraphQL/JSON payload validation, and explicit connection verification.
-  - `jsonl_parser.py`: Size-bounded (`10 MB` raw / `25 MB` extracted) `.jsonl` and `.zip` telemetry parser.
-- **Frontend (`frontend/src/`):** React 19 + TypeScript + Vite + Vitest
-  - `App.tsx`: Explicit `DEMO / SYNTHETIC` vs. `LIVE GRID DATA` mode isolation and provenance banner.
-  - `utils/draftRules.ts`: Client-side parity mirror of `draft_rules.py`.
-  - `components/DraftWarRoom.tsx`: 20-step broadcast stage simulator, wall-clock synced 30-second timer (`visibilitychange` safe, single timeout execution), explainable advice cards, and opponent pool depletion matrix.
-  - `components/ScoutingDossierView.tsx`: Automated coach dossier with G1→G5 pool collapse forecast, side selection analysis, PDF print layout, and `.md` export.
-  - `components/MacroView.tsx`: Observed vs. heuristic early-game macro comparison and filterable Summoner's Rift SVG map.
-  - `components/GridHubView.tsx`: Backend GRID verification status, live series import, 1-click sample JSONL download, and `.jsonl`/`.zip` upload.
+## How FearlessEdge Solves It
+1. **Locks Past Picks Automatically:** Tracks Games 1–4 under Hard or Soft Fearless rules so illegal champions can never be picked by mistake.
+2. **Spots Enemy Weak Points:** Shows exactly how many playable champions each opponent player has left (`TOP`, `JGL`, `MID`, `BOT`, `SUP`) and flags roles about to run dry.
+3. **Suggests the Next Ban or Pick (with Clear Evidence):** Recommends the highest-impact ban or pick for the active 30-second draft turn, explaining *why* in plain English.
+4. **Generates a 1-Click Coach Report & Early-Game Map:** Forecasts pool collapse from Game 1 to Game 5 and visualizes 0–15 minute First Blood and Voidgrub/Dragon tendencies.
 
 ---
 
 ## Data Modes: Demo vs. Live
-FearlessEdge enforces strict separation between synthetic evaluation data and real match telemetry:
-1. **`DEMO / SYNTHETIC DATA` Mode:** Uses 8 seeded GRID-compatible `.jsonl` series files in `backend/data/`. Every screen displays an unmistakable `DEMO / SYNTHETIC DATA` banner noting that these are synthetic demonstration statistics, not real pro matches.
-2. **`LIVE GRID DATA` Mode:** Populated exclusively via verified GRID API imports (`backend/.env` `GRID_API_KEY`) or user-uploaded real `.jsonl` match files. **LIVE mode never silently falls back to synthetic data.**
+- **`DEMO / SYNTHETIC DATA`:** Instant offline-ready experience using 8 seeded GRID-format sample series (`backend/data/`) so anyone can test the full workflow immediately. Clearly labeled synthetic.
+- **`LIVE GRID DATA`:** Uses only official GRID API data (`GRID_API_KEY` in `backend/.env`) or real `.jsonl` / `.zip` match files uploaded by the user. Never mixes or fakes live data.
 
-### 30-Second LIVE Mode Walkthrough (No GRID API Key Required)
-Judges can test the complete LIVE ingestion pipeline in under 30 seconds without configuring any API key:
-1. Open the **GRID API & JSONL** tab in FearlessEdge.
-2. Click **Download Sample `.jsonl`** (or download [backend/data/grid-c9-tl-bo5-01.jsonl](backend/data/grid-c9-tl-bo5-01.jsonl) directly from this repo).
-3. Click **Select `.jsonl` or `.zip` File** and upload the downloaded file.
-4. FearlessEdge validates the payload, parses all games/drafts/macro events, and switches to **LIVE GRID DATA** mode with `is_synthetic: false`.
+### 30-Second LIVE Mode Test (No API Key Needed)
+1. Open the **GRID & JSONL** tab on https://fearlessedge.vercel.app.
+2. Click **Download Sample `.jsonl`** (or use [backend/data/grid-c9-tl-bo5-01.jsonl](backend/data/grid-c9-tl-bo5-01.jsonl)).
+3. Click **Select `.jsonl` or `.zip` File** and upload it to see FearlessEdge switch into **LIVE GRID DATA** mode.
 
 ---
 
-## Installation & Startup (Portable)
+## Why Zero-AI Runtime + JetBrains AI-Assisted Build
+- **At Runtime (Zero AI Credits):** On stage with 30 seconds on the clock, coaches need instant, reproducible answers — not slow LLM calls or token fees. All calculations run deterministically in Python and TypeScript.
+- **During Development (JetBrains + AI Workflow):** Built and verified in **JetBrains PyCharm / WebStorm** with `.idea/runConfigurations/`, native [backend/fearlessedge.http](backend/fearlessedge.http) tests, and AI-assisted rule-parity testing (`pytest` + `vitest`).
 
-### Prerequisites
-- Python 3.12+
-- Node.js 20+ & npm
+---
 
-### 1. Backend Setup
+## Quick Local Setup (Portable)
 ```bash
+# 1. Backend (Python 3.12+)
 cd backend
 python -m venv .venv
-```
-Activate the virtual environment:
-- **Windows (PowerShell):** `.\.venv\Scripts\Activate.ps1`
-- **macOS / Linux:** `source .venv/bin/activate`
-
-Install dependencies and configure environment variables:
-```bash
+# Windows: .\.venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-```
-Edit `backend/.env` to optionally add your `GRID_API_KEY` (never stored or exposed in frontend code) and adjust `ALLOWED_ORIGINS` if needed.
 
-### 2. Frontend Build
-```bash
-cd frontend
+# 2. Frontend (Node 20+)
+cd ../frontend
 npm install
 npm run build
-```
 
-### 3. Run Locally or Deploy One-Click
-From `backend/` with `.venv` active:
-```bash
+# 3. Start App (Single Port)
+cd ../backend
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open `http://127.0.0.1:8000` in your browser. On Windows, you can also run `start_fearlessedge.bat` from the repository root after setup.
+Open `http://127.0.0.1:8000`. On Windows, you can also run `start_fearlessedge.bat` after initial setup.
 
-- **One-Click Cloud Deploy:** Repository includes [vercel.json](vercel.json) + [api/index.py](api/index.py) for Vercel and [render.yaml](render.yaml) for Render.
-
----
-
-## Running Tests
-### Backend (`pytest`)
-```bash
-cd backend
-pytest -v
-```
-### Frontend (`vitest` + TypeScript + Production Build)
-```bash
-cd frontend
-npm test
-npm run build
-```
+### Tests & Architecture
+- **Backend tests:** `cd backend && pytest -v`
+- **Frontend tests & build:** `cd frontend && npm test && npm run build`
+- **Statistical & Rule Methodology:** See [METHODOLOGY.md](METHODOLOGY.md).
+- **One-Click Cloud Deploy:** Includes [vercel.json](vercel.json) + [api/index.py](api/index.py) and [render.yaml](render.yaml).
 
 ---
 
-## Known Limitations
-- **Champion Metadata Scope:** `backend/app/champion_meta.py` covers 125+ competitive and pocket-pick champions; unlisted/brand-new champions fall back to neutral trait tags (`Flex`, `AD`).
-- **Heuristic Scores vs. Win Probabilities:** Comfort and Pinch scores are deterministic coaching heuristics, not statistically calibrated match win probabilities (see [METHODOLOGY.md](METHODOLOGY.md)).
-- **Forecast Assumptions:** Game 1→5 projections assume greedy top-comfort selection and do not model mid-series ban adaptations or role flex swaps.
-- **In-Memory Live Store:** Uploaded or GRID-imported live series persist for the lifetime of the backend/serverless worker instance.
+## Known Limitations & Disclaimer
+- Covers 153 competitive/pocket-pick LoL champions in `backend/app/champion_meta.py` (unlisted champions default to neutral tags).
+- Comfort and Pinch scores are heuristic coaching rankings, not calibrated win probabilities ([METHODOLOGY.md](METHODOLOGY.md)).
+- FearlessEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
----
-
-## Legal & Riot Games Disclaimer
-FearlessEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-
-Before any public production deployment serving live Riot/GRID data externally, ensure compliance with applicable Riot Developer Portal registration policies and GRID API data terms.
-
-## License
-MIT License ([LICENSE](LICENSE)).
+**License:** MIT ([LICENSE](LICENSE))

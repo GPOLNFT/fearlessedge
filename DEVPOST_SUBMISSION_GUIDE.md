@@ -1,47 +1,62 @@
-# Cloud9 × JetBrains "Sky's The Limit" Hackathon — Submission & Demo Guide
+# FearlessEdge — Devpost Ready-to-Paste Submission Kit
 
-**Track:** Category 2 — *League of Legends (Macro Scouting, Draft Management & Automated Scouting Reports)*  
-**Bonus Track:** *Best AI-Powered Workflow Story* (how JetBrains + AI coding tools accelerated building a zero-AI-runtime esports engine)  
-**Official Page:** https://cloud9.devpost.com  
-**Submission Deadline:** **January 12, 2027 at 11:00 AM PT**  
-
----
-
-## Pre-Submission Checklist
-- [x] **Zero Paid AI Credits at Runtime:** 100% deterministic statistical & rule-based engine.
-- [x] **Explicit Data Integrity:** Unmistakable `DEMO / SYNTHETIC DATA` vs. `LIVE GRID DATA` modes; 1-click Sample `.jsonl` download for 30s Live testing without a GRID key.
-- [x] **Backend-Only Credentials:** `GRID_API_KEY` read strictly from `backend/.env` (never in frontend or query params).
-- [x] **Draft Rule Engine & Real 30s Timer:** 20-step competitive draft validation + Hard/Soft Fearless rules + wall-clock synced timer with single timeout action.
-- [x] **125+ Champion Coverage & G1–G5 Forecast:** Transparent assumptions, observed vs. projected separation, PDF print, and `.md` export.
-- [x] **Cloud Deploy Ready:** `vercel.json` + `api/index.py` and `render.yaml` included.
-- [x] **Public Live Demo URL:** https://fearlessedge.vercel.app
-- [x] **Public GitHub Repo & MIT License:** https://github.com/GPOLNFT/fearlessedge
-- [x] **GitHub Actions CI:** `.github/workflows/ci.yml` running `pytest`, `vitest`, `tsc -b`, and `vite build`.
-- [ ] **JetBrains IDE Demo Recording:** Record a `< 3 minute` video showing PyCharm / WebStorm + Junie/AI workflow + live app walkthrough, then paste YouTube link at top of `README.md`.
-- [ ] **Devpost Form Submission:** Submit repo link + live demo URL (https://fearlessedge.vercel.app) + video + write-up on https://cloud9.devpost.com.
+**Hackathon:** Cloud9 × JetBrains: Sky's The Limit Hackathon 2026  
+**Track:** Category 2 — *League of Legends (Macro Scouting & Draft Management)*  
+**Bonus Track:** *Best AI-Powered Workflow Story*  
+**Submission Portal:** https://devpost.com/submit-to/31571-cloud9-x-jetbrains-sky-s-the-limit-hackathon-2026/manage/submissions  
+**Deadline:** January 12, 2027 @ 11:00 AM PT (22:00 GMT+3)  
 
 ---
 
-## Bonus Category Angle: "AI-Accelerated Engineering for a Zero-AI Runtime"
-- **Why judges love this story:** Most teams blindly wrap an LLM around match stats, creating slow, expensive, hallucination-prone tools. We used **AI coding agents inside JetBrains PyCharm / WebStorm** during development to build, audit, and test a **deterministic, zero-AI-runtime** product—so coaches get sub-millisecond answers on stage with `$0` inference cost.
-- Show in your video (or Devpost write-up):
-  1. Opening `fearlessedge` in PyCharm / WebStorm (`.idea/runConfigurations/` + `backend/fearlessedge.http`).
-  2. Showing how AI-assisted code review & rule-parity testing caught edge cases (Hard vs. Soft Fearless, mode-switch isolation, 30s wall-clock timer drift).
+## Ready-to-Paste Devpost Form Fields (Plain, Clear English)
+
+### Project Name
+`FearlessEdge`
+
+### Elevator Pitch (1 Sentence — Max 200 chars)
+`A live Fearless Draft assistant that tracks locked champions across Bo3/Bo5 series and tells LoL coaches who to ban or pick next in under 30 seconds — zero AI cost.`
+
+### Built With (Tags)
+`python`, `fastapi`, `react`, `typescript`, `vite`, `pycharm`, `webstorm`, `grid`, `league-of-legends`
+
+### Try It Out Links
+- Live App: `https://fearlessedge.vercel.app`
+- GitHub Repo: `https://github.com/GPOLNFT/fearlessedge`
+
+### Project Story (Copy-Paste into Devpost Description)
+
+#### Inspiration
+In Fearless Draft Games 3, 4, and 5, 20 to 40 champions are locked out from earlier games. When a League of Legends coach only has **30 seconds on stage**, trying to remember which enemy players are running out of comfort picks — while checking AD/AP balance and early-game Voidgrub vs. Dragon habits — is nearly impossible in your head. We built **FearlessEdge** so coaches get instant, crystal-clear answers during live drafts without paying for or waiting on LLM APIs.
+
+#### What it does
+FearlessEdge turns official GRID match JSONL telemetry into a clean, single-screen coaching workstation:
+- **Tracks Hard & Soft Fearless Lockouts:** Automatically greys out champions picked in earlier games and prevents illegal draft selections.
+- **Real 30-Second Broadcast Stage:** Mirrors the 20-step competitive pick/ban order with a live 30s countdown clock, champion splash art, and AD/AP/Engage composition meters.
+- **Plain-English Pick & Ban Advice:** Shows the best next ban or pick, exactly which enemy player's pool it shrinks, and the match evidence behind it.
+- **G1–G5 Pool Forecast & Macro Map:** Projects which enemy roles will collapse by Game 4–5, exports a printable PDF / Markdown scouting dossier, and maps 0–15 minute First Blood and Voidgrub/Dragon priorities.
+- **Honest Demo vs. Live Data Modes:** Lets judges test immediately with clearly labeled Demo data or upload real GRID `.jsonl` match files with zero synthetic fallback.
+
+#### How we built it
+- **Backend:** Python + FastAPI deterministic draft rule engine, Bayesian comfort/pinch solver, GRID GraphQL + JSONL parser, and `pytest` suite.
+- **Frontend:** React + TypeScript + Vite workstation with a collapsible left tool sidebar, custom SVG FearlessEdge logo, SVG role icons, and `vitest` test suite.
+- **JetBrains + AI-Assisted Workflow (Bonus Story):** Rather than shipping an expensive LLM wrapper to end users, we used AI coding tools inside **JetBrains PyCharm / WebStorm** (with `.idea/runConfigurations/` and native `fearlessedge.http` requests) to build, audit, and test a **zero-AI-runtime** product with strict client/server rule parity.
+
+#### Challenges we ran into
+Keeping Hard vs. Soft Fearless rules, 20-step turn validation, and the 30-second countdown clock completely consistent between the backend and browser — even if a coach switches tabs — while keeping the UI clean enough to read under stage pressure.
+
+#### Accomplishments that we're proud of
+- Sub-millisecond deterministic coaching advice with **$0 runtime AI cost**.
+- Clear visual separation between Demo data and Live GRID/JSONL imports.
+- Deployed publicly on Vercel with automated GitHub Actions CI (`pytest` + `vitest` + `tsc`).
+
+#### What's next for FearlessEdge
+Adding direct `.jsonl.zst` streaming support for the official Cloud9 × JetBrains starter dataset (`stl-hackathon-2026-grid-starter`) and one-click live series scouting directly from tournament IDs.
 
 ---
 
-## Under-3-Minute Demo Video Script
-1. **0:00 – 0:25 | The Problem & JetBrains Workflow**
-   - Show the repository open in **JetBrains PyCharm / WebStorm** (`.idea/runConfigurations/` and `backend/fearlessedge.http`) and explain how AI coding assistance accelerated building a deterministic zero-AI-runtime engine.
-2. **0:25 – 0:55 | Live Public Demo + 30-Second Demo vs. Live Switch**
-   - Open the deployed URL (or `http://127.0.0.1:8000`).
-   - Show the `DEMO / SYNTHETIC DATA` banner, switch to `GRID API & JSONL`, click **Download Sample `.jsonl`** and upload it to demonstrate `LIVE GRID DATA` mode working in 15 seconds with zero synthetic fallback.
-3. **0:55 – 1:45 | Live 20-Step Draft, Fearless Enforcement & Explainable Advice**
-   - Select `Cloud9 vs Team Liquid`, `Bo5`, `Game 3`, `Hard Fearless`.
-   - Start the **30s Clock** and demonstrate turn validation + Hard Fearless lockout badges.
-   - Show an explainable recommendation card (`Reason`, `Evidence`, `Pool Impact`, `Alternatives`, `Confidence`, `HEURISTIC` badge) and click **Execute Ban** / **Lock Pick**.
-4. **1:45 – 2:25 | Scouting Dossier, G1–G5 Forecast & Macro Fingerprint**
-   - Open **Scouting Dossier & G1–G5** (`PROJ` forecast cells + explicit `assumed_picks` + `.md`/PDF export).
-   - Open **Macro Fingerprint (0–15m)** (observed First Blood / Voidgrub priority vs. heuristic indices + Summoner's Rift SVG map).
-5. **2:25 – 2:50 | Value to a Pro Coach**
-   - Summarize: zero AI token cost, sub-millisecond deterministic answers on stage, and full data provenance.
+## Pre-Submit Checklist
+- [x] **Public Live Demo:** https://fearlessedge.vercel.app
+- [x] **Public GitHub Repo + MIT License:** https://github.com/GPOLNFT/fearlessedge
+- [x] **CI Passing:** `.github/workflows/ci.yml`
+- [ ] **JetBrains IDE + Live Demo Video (< 3 min):** Record walkthrough & add YouTube link to Devpost + `README.md`
+- [ ] **Submit on Devpost** before January 12, 2027 (22:00 GMT+3)

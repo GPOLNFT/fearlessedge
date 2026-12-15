@@ -399,12 +399,14 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                               {rec.target_role}
                             </span>
                             <span className="conf-pill">{rec.confidence}</span>
-                            <span className="basis-pill">{rec.basis.toUpperCase()}</span>
                           </div>
-                          <div className="mono" style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 2 }}>
-                            {rec.sample_size}G · {rec.smoothed_win_rate}% WR · {rec.target_player}
-                            {rec.comfort_share_removed_pct > 0 &&
-                              ` · -${rec.comfort_share_removed_pct}% pool`}
+                          <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
+                            {advice?.action === "BAN"
+                              ? `Removes ${rec.comfort_share_removed_pct}% of ${rec.target_player}'s pool`
+                              : `Strong ${rec.target_role} pick for ${rec.target_player}`}{" "}
+                            <span className="mono" style={{ color: "var(--text-muted)" }}>
+                              ({rec.sample_size}G · {rec.smoothed_win_rate}% WR)
+                            </span>
                           </div>
                         </div>
                       </div>
