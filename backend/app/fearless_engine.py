@@ -124,6 +124,15 @@ class FearlessDataStore:
             )
         return summaries
 
+    def latest_series_date(self) -> Optional[date]:
+        dates: List[date] = []
+        for s in self.series_by_id.values():
+            try:
+                dates.append(date.fromisoformat(s.date[:10]))
+            except ValueError:
+                pass
+        return max(dates) if dates else None
+
     def get_team_player_stats(self, team_id: str) -> List[Tuple[str, PlayerGameStat]]:
         rows: List[Tuple[str, PlayerGameStat]] = []
         for s in self.series_by_id.values():
@@ -199,24 +208,26 @@ def _compute_comfort_score(
     avg_kda: float,
     avg_gd15: float,
     most_recent_date: str,
+    ref_date: Optional[date] = None,
 ) -> Tuple[float, float]:
     """
     Heuristic comfort & Bayesian-smoothed winrate calculation (0 AI credits).
-    Note: Comfort Score is a custom coaching heuristic, NOT a calibrated win probability.
+    Scales smoothly for 1-3 series Fearless scouting while separating winning/high-KDA
+    champions (>=55 comfort) from losing/unproven picks (<55).
     """
-    alpha = 3.0
+    alpha = 2.0
     prior_wr = 0.50
     smoothed_wr = (wins + alpha * prior_wr) / (games + alpha)
     wr_component = min(100.0, max(0.0, smoothed_wr * 100.0))
-    volume_component = min(100.0, (math.log1p(games) / math.log1p(12)) * 100.0)
-    age_days = _days_since(most_recent_date)
-    recency_component = 100.0 * math.exp(-age_days / 110.0)
-    kda_component = min(100.0, (avg_kda / 6.0) * 80.0 + max(-15.0, min(20.0, avg_gd15 / 50.0)))
+    volume_component = min(100.0, (math.log1p(games) / math.log1p(6)) * 100.0)
+    age_days = _days_since(most_recent_date, ref_date=ref_date)
+    recency_component = max(30.0, 100.0 * math.exp(-age_days / 300.0))
+    kda_component = min(100.0, (avg_kda / 5.5) * 80.0 + max(-15.0, min(20.0, avg_gd15 / 50.0)))
     kda_component = max(0.0, kda_component)
 
     comfort = (
-        0.38 * wr_component
-        + 0.36 * volume_component
+        0.40 * wr_component
+        + 0.34 * volume_component
         + 0.14 * recency_component
         + 0.12 * kda_component
     )
@@ -232,6 +243,7 @@ def _build_team_pools(
     current_picks_set: Set[str],
 ) -> List[PlayerPoolSummary]:
     rows = store.get_team_player_stats(team_id)
+    ref_date = store.latest_series_date()
     by_role: Dict[Role, Dict[str, List[Tuple[str, PlayerGameStat]]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -267,6 +279,7 @@ def _build_team_pools(
                 avg_kda=avg_kda,
                 avg_gd15=avg_gd15,
                 most_recent_date=last_date,
+                ref_date=ref_date,
             )
 
             ck = normalize_champ_key(champ)

@@ -34,9 +34,9 @@ FearlessEdge implements a single shared rule specification in `backend/app/draft
 > **Important:** Heuristic scores are decision-support rankings for coaches and are **never** presented as calibrated win probabilities.
 
 1. **Bayesian-Smoothed Win Rate:**
-   $$\text{WR}_{\text{smoothed}} = \frac{\text{wins} + \alpha \cdot p_0}{\text{games} + \alpha}, \quad \alpha = 3.0,\; p_0 = 0.50$$
+   $$\text{WR}_{\text{smoothed}} = \frac{\text{wins} + \alpha \cdot p_0}{\text{games} + \alpha}, \quad \alpha = 2.0,\; p_0 = 0.50$$
 2. **Player Comfort Score (0–100):**
-   Weighted blend of smoothed win rate (38%), log-scaled games played $\frac{\ln(1 + \text{games})}{\ln(1 + 12)}$ (36%), exponential recency decay $e^{-\text{days}/110}$ (14%), and KDA / early-gold efficiency (12%).
+   Weighted blend of smoothed win rate (40%), log-scaled games played $\frac{\ln(1 + \text{games})}{\ln(1 + 6)}$ (34%), bounded recency decay relative to latest dataset date (14%), and KDA / early-gold efficiency (12%).
 3. **Marginal Pinch Ban Score:**
    Measures the share of an opponent role's remaining available comfort pool removed by banning champion $c$, amplified when the opponent's remaining comfort pool drops to $\le 5$ (`1.2x`) or $\le 3$ (`1.45x`).
 4. **Confidence Levels:**

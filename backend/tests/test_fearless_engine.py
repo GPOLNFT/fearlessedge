@@ -577,3 +577,78 @@ def test_official_starter_zst_upload_and_draft_edge():
             json={"data_mode": "live", "live_series": [synthetic_body]},
         )
         assert rejected.status_code == 400
+
+
+def test_scrambled_grid_roster_role_inference_by_quest_and_position():
+    import json
+
+    # LCS 2026 starter files list players[] in non-positional order; quest items + CS/neutralMinion must resolve roles.
+    lines = [
+        json.dumps(
+            {
+                "seriesId": "3009999",
+                "occurredAt": "2026-09-27T20:00:00Z",
+                "events": [
+                    {
+                        "type": "series-ended-game",
+                        "seriesState": {
+                            "format": "best-of-5",
+                            "games": [
+                                {
+                                    "sequenceNumber": 1,
+                                    "finished": True,
+                                    "clock": {"currentSeconds": 1900},
+                                    "draftActions": [
+                                        {"sequenceNumber": 1, "type": "pick", "drafter": {"id": "C9"}, "draftable": {"name": "K'Sante"}},
+                                        {"sequenceNumber": 2, "type": "pick", "drafter": {"id": "C9"}, "draftable": {"name": "Wukong"}},
+                                        {"sequenceNumber": 3, "type": "pick", "drafter": {"id": "C9"}, "draftable": {"name": "Syndra"}},
+                                        {"sequenceNumber": 4, "type": "pick", "drafter": {"id": "C9"}, "draftable": {"name": "Lucian"}},
+                                        {"sequenceNumber": 5, "type": "pick", "drafter": {"id": "C9"}, "draftable": {"name": "Rakan"}},
+                                        {"sequenceNumber": 6, "type": "pick", "drafter": {"id": "TL"}, "draftable": {"name": "Rumble"}},
+                                        {"sequenceNumber": 7, "type": "pick", "drafter": {"id": "TL"}, "draftable": {"name": "Qiyana"}},
+                                        {"sequenceNumber": 8, "type": "pick", "drafter": {"id": "TL"}, "draftable": {"name": "Viktor"}},
+                                        {"sequenceNumber": 9, "type": "pick", "drafter": {"id": "TL"}, "draftable": {"name": "Jhin"}},
+                                        {"sequenceNumber": 10, "type": "pick", "drafter": {"id": "TL"}, "draftable": {"name": "Alistar"}},
+                                    ],
+                                    "teams": [
+                                        {
+                                            "id": "C9",
+                                            "name": "Cloud9 Kia",
+                                            "side": "red",
+                                            "won": True,
+                                            # Deliberately scrambled: SUP, BOT, JGL, TOP, MID
+                                            "players": [
+                                                {"name": "Vulcan", "character": {"name": "Rakan"}, "unitKills": [{"unitName": "minion", "count": 32}], "inventory": {"items": [{"name": "Celestial Opposition"}]}},
+                                                {"name": "Tactical", "character": {"name": "Lucian"}, "unitKills": [{"unitName": "minion", "count": 310}], "inventory": {"items": [{"name": "Doran's Bow"}]}},
+                                                {"name": "Blaber", "character": {"name": "Wukong"}, "unitKills": [{"unitName": "minion", "count": 18}, {"unitName": "neutralMinion", "count": 240}], "inventory": {"items": [{"name": "Jungle Quest Reward"}]}},
+                                                {"name": "Thanatos", "character": {"name": "K'Sante"}, "unitKills": [{"unitName": "minion", "count": 270}], "inventory": {"items": [{"name": "Top Lane Quest Reward"}]}},
+                                                {"name": "Loki", "character": {"name": "Syndra"}, "unitKills": [{"unitName": "minion", "count": 300}], "inventory": {"items": [{"name": "Mid Lane Quest Reward"}]}},
+                                            ],
+                                        },
+                                        {
+                                            "id": "TL",
+                                            "name": "Team Liquid Alienware",
+                                            "side": "blue",
+                                            "won": False,
+                                            "players": [
+                                                {"name": "CoreJJ", "character": {"name": "Alistar"}, "unitKills": [{"unitName": "minion", "count": 30}], "inventory": {"items": [{"name": "Celestial Opposition"}]}},
+                                                {"name": "Quid", "character": {"name": "Viktor"}, "unitKills": [{"unitName": "minion", "count": 320}], "inventory": {"items": [{"name": "Mid Lane Quest Reward"}]}},
+                                                {"name": "Morgan", "character": {"name": "Rumble"}, "unitKills": [{"unitName": "minion", "count": 285}], "inventory": {"items": [{"name": "Top Lane Quest Reward"}]}},
+                                                {"name": "Josedeodo", "character": {"name": "Qiyana"}, "unitKills": [{"unitName": "minion", "count": 24}, {"unitName": "neutralMinion", "count": 235}], "inventory": {"items": [{"name": "Jungle Quest Reward"}]}},
+                                                {"name": "Yeon", "character": {"name": "Jhin"}, "unitKills": [{"unitName": "minion", "count": 271}], "inventory": {"items": [{"name": "Doran's Bow"}]}},
+                                            ],
+                                        },
+                                    ],
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
+        )
+    ]
+    parsed = parse_grid_jsonl_lines(lines, is_synthetic=False, data_source="Test LCS 2026")
+    roles_c9 = {ps.player_name: ps.role for ps in parsed.player_stats if ps.team_id == "C9"}
+    assert roles_c9 == {"Thanatos": "TOP", "Blaber": "JGL", "Loki": "MID", "Tactical": "BOT", "Vulcan": "SUP"}
+    roles_tl = {ps.player_name: ps.role for ps in parsed.player_stats if ps.team_id == "TL"}
+    assert roles_tl == {"Morgan": "TOP", "Josedeodo": "JGL", "Quid": "MID", "Yeon": "BOT", "CoreJJ": "SUP"}

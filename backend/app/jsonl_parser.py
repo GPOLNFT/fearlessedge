@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from pathlib import Path
@@ -163,6 +164,163 @@ def _infer_lane(
     return default_lane
 
 
+JUNGLE_ROLE_ITEMS = ("jungle quest", "gustwalker", "mosstomper", "scorchclaw", "hailblade", "emberknife")
+SUPPORT_ROLE_ITEMS = (
+    "world atlas",
+    "runic compass",
+    "bounty of worlds",
+    "celestial opposition",
+    "bloodsong",
+    "dream maker",
+    "solstice sleigh",
+    "zaz'zak",
+    "spellthief",
+    "steel shoulderguards",
+    "relic shield",
+    "spectral sickle",
+)
+
+
+def _infer_team_roles_for_game(
+    players: List[Dict[str, Any]],
+    early_pos: Dict[str, Tuple[float, float]],
+) -> Dict[str, Role]:
+    """
+    Resolve exact competitive LoL roles {player_name: Role} even when GRID lists players
+    in non-positional / scrambled order (e.g. LCS 2026). Uses explicit role fields first,
+    then 2026 Role Quest / Jungle / Support items + minion/neutral CS, then 110-260s map lanes.
+    """
+    if not players:
+        return {}
+    explicit_all: Dict[str, Role] = {}
+    for p in players:
+        if not isinstance(p, dict):
+            continue
+        pname = str(p.get("name") or "").strip()
+        raw_r = p.get("role")
+        if pname and raw_r:
+            explicit_all[pname] = _normalize_role(str(raw_r), 0)
+    if len(explicit_all) == len(players) and len(set(explicit_all.values())) == len(players):
+        return explicit_all
+
+    records: List[Dict[str, Any]] = []
+    for idx, p in enumerate(players):
+        if not isinstance(p, dict):
+            continue
+        pname = str(p.get("name") or p.get("id") or f"Player{idx}").strip()
+        inv = p.get("inventory") if isinstance(p.get("inventory"), dict) else {}
+        items = [
+            str(it.get("name") or "").lower()
+            for it in (inv.get("items") or [])
+            if isinstance(it, dict)
+        ]
+        items_blob = " | ".join(items)
+        minions = 0
+        neutrals = 0
+        for uk in p.get("unitKills") or []:
+            if not isinstance(uk, dict):
+                continue
+            un = uk.get("unitName")
+            cnt = int(uk.get("count") or 0)
+            if un == "minion":
+                minions = cnt
+            elif un == "neutralMinion":
+                neutrals = cnt
+        records.append(
+            {
+                "name": pname,
+                "idx": idx,
+                "items_blob": items_blob,
+                "minion": minions,
+                "neutral": neutrals,
+            }
+        )
+
+    assigned: Dict[str, Role] = {}
+    used: Set[Role] = set()
+
+    # 1. Explicit JGL by Jungle Quest / pet item or neutral monster count
+    for rec in records:
+        if any(tok in rec["items_blob"] for tok in JUNGLE_ROLE_ITEMS):
+            assigned[rec["name"]] = "JGL"
+            used.add("JGL")
+            break
+    if "JGL" not in used and any(r["neutral"] >= 25 for r in records):
+        jgl_cand = max(records, key=lambda r: (r["neutral"], -r["minion"]))
+        assigned[jgl_cand["name"]] = "JGL"
+        used.add("JGL")
+
+    # 2. Explicit SUP by Support Quest item or clearly lowest lane CS (<100 vs laners)
+    rem = [r for r in records if r["name"] not in assigned]
+    for rec in rem:
+        if any(tok in rec["items_blob"] for tok in SUPPORT_ROLE_ITEMS):
+            assigned[rec["name"]] = "SUP"
+            used.add("SUP")
+            break
+    if "SUP" not in used and rem:
+        cs_vals = [r["minion"] for r in rem]
+        if max(cs_vals) - min(cs_vals) >= 40:
+            sup_cand = min(rem, key=lambda r: (r["minion"], r["neutral"]))
+            assigned[sup_cand["name"]] = "SUP"
+            used.add("SUP")
+
+    # 3. Season 2026 TOP / MID quest rewards if present
+    rem = [r for r in records if r["name"] not in assigned]
+    for rec in rem:
+        if "top lane quest" in rec["items_blob"] and "TOP" not in used:
+            assigned[rec["name"]] = "TOP"
+            used.add("TOP")
+        elif "mid lane quest" in rec["items_blob"] and "MID" not in used:
+            assigned[rec["name"]] = "MID"
+            used.add("MID")
+
+    # 4. Remaining laners using early 110-260s Summoner's Rift coordinates
+    rem = [r for r in records if r["name"] not in assigned]
+    sup_name = next((k for k, v in assigned.items() if v == "SUP"), None)
+    sup_xy = early_pos.get(sup_name) if sup_name else None
+
+    if len(rem) >= 2 and all(r["name"] in early_pos for r in rem):
+        if "BOT" not in used:
+            if sup_xy:
+                bot_cand = min(
+                    rem,
+                    key=lambda r: (early_pos[r["name"]][0] - sup_xy[0]) ** 2
+                    + (early_pos[r["name"]][1] - sup_xy[1]) ** 2,
+                )
+            else:
+                bot_cand = min(
+                    rem,
+                    key=lambda r: early_pos[r["name"]][1] - early_pos[r["name"]][0],
+                )
+            assigned[bot_cand["name"]] = "BOT"
+            used.add("BOT")
+            rem = [r for r in rem if r["name"] != bot_cand["name"]]
+        if "TOP" not in used and rem:
+            top_cand = max(
+                rem,
+                key=lambda r: early_pos[r["name"]][1] - early_pos[r["name"]][0],
+            )
+            assigned[top_cand["name"]] = "TOP"
+            used.add("TOP")
+            rem = [r for r in rem if r["name"] != top_cand["name"]]
+        if "MID" not in used and rem:
+            assigned[rem[0]["name"]] = "MID"
+            used.add("MID")
+            rem = rem[1:]
+
+    # 5. Fallback positional order for any unresolved players (e.g. minimal test payloads)
+    for rec in records:
+        if rec["name"] not in assigned:
+            preferred = ROLE_ORDER[rec["idx"] % 5]
+            role = preferred if preferred not in used else next(
+                r for r in ROLE_ORDER if r not in used
+            )
+            assigned[rec["name"]] = role
+            used.add(role)
+
+    return assigned
+
+
 def _decompress_zst_bytes(raw_bytes: bytes) -> str:
     chunks: List[bytes] = []
     total = 0
@@ -258,7 +416,10 @@ def parse_grid_jsonl_lines(
     first_blood_seen: Dict[int, bool] = {}
     side_by_team_in_game: Dict[Tuple[int, str], Side] = {}
     reconciled_draft_games: Set[int] = set()
-    gold_15_snapshots: Dict[int, Dict[Tuple[str, int], int]] = {}
+    gold_15_snapshots: Dict[int, Dict[Tuple[str, str], int]] = {}
+    early_pos_samples: Dict[Tuple[int, str, str], List[Tuple[float, float]]] = {}
+    player_role_by_game: Dict[Tuple[int, str], Role] = {}
+    explicit_quest_players: Set[Tuple[int, str]] = set()
 
     macro_events: List[MacroEvent] = []
     player_stats_map: Dict[Tuple[int, str], PlayerGameStat] = {}
@@ -391,24 +552,79 @@ def parse_grid_jsonl_lines(
                             player_team_lookup[pname] = tid
                             if pname not in player_role_lookup:
                                 player_role_lookup[pname] = ROLE_ORDER[idx % 5]
+                        if (
+                            pname
+                            and tid
+                            and active_clock is not None
+                            and 110.0 <= active_clock <= 260.0
+                            and isinstance(p.get("position"), dict)
+                        ):
+                            pos_d = p["position"]
+                            if pos_d.get("x") is not None and pos_d.get("y") is not None:
+                                try:
+                                    early_pos_samples.setdefault(
+                                        (gnum, tid, pname), []
+                                    ).append((float(pos_d["x"]), float(pos_d["y"])))
+                                except (TypeError, ValueError):
+                                    pass
 
             game = ensure_game(gnum, b_id, r_id)
 
-            # Capture @15m (900s) netWorth snapshot once per game
+            # Capture @15m (900s) netWorth snapshot keyed by (team_id, player_name)
             if active_clock is not None and active_clock >= 900.0 and gnum not in gold_15_snapshots and isinstance(g_teams, list) and len(g_teams) == 2:
-                snap: Dict[Tuple[str, int], int] = {}
+                snap: Dict[Tuple[str, str], int] = {}
                 for tm in g_teams:
                     if not isinstance(tm, dict):
                         continue
                     tid = str(tm.get("id") or "")
-                    for idx, p in enumerate(tm.get("players") or []):
-                        if isinstance(p, dict) and p.get("netWorth") is not None:
+                    for p in tm.get("players") or []:
+                        if not isinstance(p, dict):
+                            continue
+                        pname = str(p.get("name") or "").strip()
+                        if pname and p.get("netWorth") is not None:
                             try:
-                                snap[(tid, idx)] = int(p["netWorth"])
+                                snap[(tid, pname)] = int(p["netWorth"])
                             except (TypeError, ValueError):
                                 pass
                 if snap:
                     gold_15_snapshots[gnum] = snap
+
+            # Infer true roles for each team when player stats / inventory / CS exist
+            inferred_roles_for_game: Dict[Tuple[str, str], Role] = {}
+            if isinstance(g_teams, list):
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    p_list = [p for p in (tm.get("players") or []) if isinstance(p, dict)]
+                    if not p_list or not tid:
+                        continue
+                    early_avg: Dict[str, Tuple[float, float]] = {}
+                    for p in p_list:
+                        pname = str(p.get("name") or "").strip()
+                        pts = early_pos_samples.get((gnum, tid, pname))
+                        if pname and pts:
+                            early_avg[pname] = (
+                                sum(x for x, _ in pts) / len(pts),
+                                sum(y for _, y in pts) / len(pts),
+                            )
+                    has_unit_or_inv = any(p.get("unitKills") or p.get("inventory") for p in p_list)
+                    if has_unit_or_inv or early_avg:
+                        role_map = _infer_team_roles_for_game(p_list, early_avg)
+                        for p in p_list:
+                            pname = str(p.get("name") or "").strip()
+                            if pname in role_map:
+                                inferred_roles_for_game[(tid, pname)] = role_map[pname]
+                                player_role_by_game[(gnum, pname)] = role_map[pname]
+                                inv_items = " ".join(
+                                    str(it.get("name") or "").lower()
+                                    for it in ((p.get("inventory") or {}).get("items") or [])
+                                    if isinstance(it, dict)
+                                )
+                                if "quest" in inv_items or any(
+                                    tok in inv_items for tok in JUNGLE_ROLE_ITEMS + SUPPORT_ROLE_ITEMS
+                                ):
+                                    explicit_quest_players.add((gnum, pname))
 
             # Reconcile canonical draftActions & player stats when full draft or game-end state is present
             draft_actions = g_obj.get("draftActions") or []
@@ -427,7 +643,11 @@ def parse_grid_jsonl_lines(
                         if not isinstance(p, dict):
                             continue
                         pname = str(p.get("name") or p.get("id") or "Unknown").strip()
-                        role = _normalize_role(p.get("role"), idx)
+                        role = (
+                            inferred_roles_for_game.get((tid, pname))
+                            or player_role_by_game.get((gnum, pname))
+                            or _normalize_role(p.get("role"), idx)
+                        )
                         cname = _extract_name(p.get("character"))
                         if tid and cname:
                             champ_to_player[(tid, cname.lower())] = (pname, role, str(p.get("id") or pname.lower()))
@@ -482,6 +702,23 @@ def parse_grid_jsonl_lines(
             if g_obj.get("finished") and isinstance(g_teams, list) and has_roster_chars:
                 snap_15 = gold_15_snapshots.get(gnum, {})
                 team_ids_in_g = [str(tm.get("id") or "") for tm in g_teams if isinstance(tm, dict)]
+                role_nw_15: Dict[Tuple[str, Role], int] = {}
+                for tm in g_teams:
+                    if not isinstance(tm, dict):
+                        continue
+                    tid = str(tm.get("id") or "")
+                    for idx, p in enumerate(tm.get("players") or []):
+                        if not isinstance(p, dict):
+                            continue
+                        pname = str(p.get("name") or "").strip()
+                        r_val = (
+                            inferred_roles_for_game.get((tid, pname))
+                            or player_role_by_game.get((gnum, pname))
+                            or _normalize_role(p.get("role"), idx)
+                        )
+                        if (tid, pname) in snap_15:
+                            role_nw_15[(tid, r_val)] = snap_15[(tid, pname)]
+
                 for tm in g_teams:
                     if not isinstance(tm, dict):
                         continue
@@ -497,10 +734,14 @@ def parse_grid_jsonl_lines(
                         cname = _extract_name(p.get("character"))
                         if not pname or not cname:
                             continue
-                        role = _normalize_role(p.get("role"), idx)
+                        role = (
+                            inferred_roles_for_game.get((tid, pname))
+                            or player_role_by_game.get((gnum, pname))
+                            or _normalize_role(p.get("role"), idx)
+                        )
                         gd15 = 0
-                        if (tid, idx) in snap_15 and (opp_tid, idx) in snap_15:
-                            gd15 = snap_15[(tid, idx)] - snap_15[(opp_tid, idx)]
+                        if (tid, role) in role_nw_15 and (opp_tid, role) in role_nw_15:
+                            gd15 = role_nw_15[(tid, role)] - role_nw_15[(opp_tid, role)]
                         key = (gnum, pname)
                         player_stats_map[key] = PlayerGameStat(
                             game_number=gnum,
@@ -907,6 +1148,43 @@ def parse_grid_jsonl_lines(
                         stat.won = stat.team_id == winning_team_id
 
     ordered_games = [games_map[k] for k in sorted(games_map.keys())]
+
+    # Series-consensus role smoothing: stabilizes Game-1 lane-swap coordinate outliers (e.g. 2025)
+    role_votes: Dict[str, Counter[Role]] = {}
+    for stat in player_stats_map.values():
+        role_votes.setdefault(stat.player_name, Counter())[stat.role] += 1
+    consensus_role: Dict[str, Role] = {
+        pname: counts.most_common(1)[0][0]
+        for pname, counts in role_votes.items()
+        if counts
+    }
+    if len(ordered_games) >= 2:
+        for stat in player_stats_map.values():
+            if (stat.game_number, stat.player_name) in explicit_quest_players:
+                continue
+            cons = consensus_role.get(stat.player_name)
+            if cons and cons != stat.role:
+                stat.role = cons
+        for g in ordered_games:
+            for pk in g.blue_picks + g.red_picks:
+                if pk.player_name and (g.game_number, pk.player_name) not in explicit_quest_players:
+                    cons = consensus_role.get(pk.player_name)
+                    if cons:
+                        pk.role = cons
+                        # Recompute opponent GD@15 when consensus role updated
+            stats_in_g = [s for s in player_stats_map.values() if s.game_number == g.game_number]
+            snap_15 = gold_15_snapshots.get(g.game_number, {})
+            if snap_15 and stats_in_g:
+                nw_by_tid_role = {
+                    (s.team_id, s.role): snap_15[(s.team_id, s.player_name)]
+                    for s in stats_in_g
+                    if (s.team_id, s.player_name) in snap_15
+                }
+                for s in stats_in_g:
+                    opp_tid = g.red_team_id if s.team_id == g.blue_team_id else g.blue_team_id
+                    if (s.team_id, s.role) in nw_by_tid_role and (opp_tid, s.role) in nw_by_tid_role:
+                        s.gold_diff_at_15 = nw_by_tid_role[(s.team_id, s.role)] - nw_by_tid_role[(opp_tid, s.role)]
+
     return ParsedSeries(
         series_id=series_id,
         tournament_name=tournament_name,
