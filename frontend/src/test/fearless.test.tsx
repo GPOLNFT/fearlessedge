@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { DraftWarRoom } from "../components/DraftWarRoom";
-import { FearlessSimulationResponse } from "../types";
+import { GridHubView } from "../components/GridHubView";
+import { FearlessSimulationResponse, ParsedSeries } from "../types";
 import { validateNextDraftAction } from "../utils/draftRules";
 
 const MOCK_SIM: FearlessSimulationResponse = {
@@ -322,5 +323,56 @@ describe("App Data Modes & Empty Live State", () => {
     expect(expandBtn).toBeInTheDocument();
     fireEvent.click(expandBtn);
     expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeInTheDocument();
+  });
+
+  it("supports drag-and-drop upload of multiple .jsonl.zst files in GridHubView", async () => {
+    const fakeParsed = (id: string): ParsedSeries => ({
+      series_id: id,
+      tournament_name: "LCS Split 3",
+      date: "2026-09-27",
+      format: "Bo5",
+      patch: "16.2",
+      blue_team_id: "C9",
+      blue_team_name: "Cloud9 Kia",
+      red_team_id: "TL",
+      red_team_name: "Team Liquid Alienware",
+      games: [],
+      is_synthetic: false,
+      data_source: "Uploaded JSONL",
+      imported_at: "2026-12-15T00:00:00Z",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/upload-jsonl")) {
+        return new Response(JSON.stringify(fakeParsed("3000374")), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const onDataUpdated = vi.fn().mockResolvedValue(undefined);
+    render(
+      <GridHubView
+        dataMode="live"
+        seriesList={[]}
+        onDataUpdated={onDataUpdated}
+        onLoadSeriesIntoSimulator={vi.fn()}
+      />
+    );
+
+    const dropzone = screen.getByTestId("jsonl-dropzone");
+    const file1 = new File(["stub"], "events_3000374_grid.jsonl.zst", { type: "application/zstd" });
+    const file2 = new File(["stub"], "events_3000378_grid.jsonl.zst", { type: "application/zstd" });
+
+    fireEvent.dragOver(dropzone);
+    expect(screen.getByText(/Drop .jsonl.zst \/ .jsonl files here to load into LIVE DATA!/i)).toBeInTheDocument();
+
+    fireEvent.drop(dropzone, { dataTransfer: { files: [file1, file2] } });
+
+    await waitFor(() => {
+      expect(onDataUpdated).toHaveBeenCalledWith(true, expect.any(Array));
+      const callArgs = onDataUpdated.mock.calls[0];
+      expect(callArgs[1]).toHaveLength(2);
+    });
   });
 });

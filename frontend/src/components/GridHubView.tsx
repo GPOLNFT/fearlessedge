@@ -14,7 +14,7 @@ import { DataMode, GridSeriesItem, GridStatus, ParsedSeries } from "../types";
 interface GridHubViewProps {
   dataMode: DataMode;
   seriesList: ParsedSeries[];
-  onDataUpdated: (switchToLive?: boolean, addedSeries?: ParsedSeries) => Promise<void>;
+  onDataUpdated: (switchToLive?: boolean, addedSeries?: ParsedSeries | ParsedSeries[]) => Promise<void>;
   onLoadSeriesIntoSimulator: (series: ParsedSeries) => void;
 }
 
@@ -31,6 +31,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const refreshGridStatus = async () => {
     try {
@@ -45,24 +46,71 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     void refreshGridStatus();
   }, []);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processUploadFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
+    const parsedBatch: ParsedSeries[] = [];
+    const failed: string[] = [];
     try {
-      const parsed = await api.uploadJsonl(file);
-      await onDataUpdated(true, parsed);
-      await refreshGridStatus();
-      setStatusMsg(
-        `Imported live match '${parsed.series_id}' (${parsed.blue_team_name} vs ${parsed.red_team_name}, ${parsed.games.length} games) into LIVE DATA store.`
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Upload failed");
+      for (const file of files) {
+        try {
+          const parsed = await api.uploadJsonl(file);
+          parsedBatch.push(parsed);
+        } catch (err) {
+          failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`);
+        }
+      }
+      if (parsedBatch.length > 0) {
+        await onDataUpdated(true, parsedBatch);
+        await refreshGridStatus();
+        const totalGames = parsedBatch.reduce((acc, s) => acc + s.games.length, 0);
+        if (parsedBatch.length === 1) {
+          const p = parsedBatch[0];
+          setStatusMsg(
+            `Imported live match '${p.series_id}' (${p.blue_team_name} vs ${p.red_team_name}, ${p.games.length} games) into LIVE DATA store.`
+          );
+        } else {
+          setStatusMsg(
+            `Imported ${parsedBatch.length} live series (${totalGames} total games) into LIVE DATA store.`
+          );
+        }
+      }
+      if (failed.length > 0) {
+        setErrorMsg(failed.join(" | "));
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const picked = Array.from(e.target.files);
+    e.target.value = "";
+    await processUploadFiles(picked);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!busy) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (busy || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+    void processUploadFiles(e.dataTransfer.files);
   };
 
   const handleVerifyGrid = async () => {
@@ -142,18 +190,30 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
   return (
     <div>
       <div className="grid-equal">
-        <div className="panel">
+        <div
+          className="panel"
+          data-testid="jsonl-dropzone"
+          onDragEnter={handleDragOver}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          style={{
+            borderColor: isDragging ? "var(--c9-cyan)" : undefined,
+            boxShadow: isDragging ? "0 0 0 2px rgba(0, 174, 239, 0.35)" : undefined,
+            transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+          }}
+        >
           <div className="panel-header">
             <h3 className="panel-title">
               <Upload size={16} color="var(--c9-cyan)" />
               Import Real Match JSONL / .zst (Live Data)
             </h3>
-            <span className="badge-zero">Max 10 MB · Zstd &amp; Schema Guard</span>
+            <span className="badge-zero">Max 10 MB/file · Drag &amp; Drop Multi-File</span>
           </div>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
-            Upload an official Cloud9 starter <code>.jsonl.zst</code>, <code>.jsonl</code>, or{" "}
-            <code>.zip</code> match file. Grab free Pro LoL series (Cloud9 Kia, LCK, LEC, LTA)
-            without an API key from{" "}
+            <strong>Drag &amp; drop</strong> one or multiple <code>.jsonl.zst</code>,{" "}
+            <code>.jsonl</code>, or <code>.zip</code> match files anywhere on this card — or click
+            below. Grab free Pro series (Cloud9 Kia, LCK, LEC, LTA) from{" "}
             <a
               href="https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/tree/main/lol"
               target="_blank"
@@ -164,12 +224,29 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
             </a>
             .
           </p>
+          <div
+            style={{
+              border: `1.5px dashed ${isDragging ? "var(--c9-cyan)" : "var(--border)"}`,
+              borderRadius: 10,
+              padding: "12px 14px",
+              marginBottom: 12,
+              background: isDragging ? "rgba(0, 174, 239, 0.1)" : "rgba(11, 14, 20, 0.45)",
+              textAlign: "center",
+              fontSize: 12.5,
+              color: isDragging ? "var(--c9-cyan)" : "var(--text-muted)",
+            }}
+          >
+            {isDragging
+              ? "Drop .jsonl.zst / .jsonl files here to load into LIVE DATA!"
+              : "Drop .jsonl.zst / .jsonl match archives here (multi-file supported)"}
+          </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <label className="btn btn-primary" style={{ cursor: "pointer" }}>
               <FileJson size={15} />
               {busy ? "Decompressing & Parsing..." : "Select .jsonl.zst / .jsonl / .zip"}
               <input
                 type="file"
+                multiple
                 accept=".jsonl,.json,.zip,.zst,.jsonl.zst"
                 onChange={handleUpload}
                 style={{ display: "none" }}

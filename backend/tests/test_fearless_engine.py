@@ -342,7 +342,9 @@ def test_grid_client_no_key_error():
 
 
 def test_champion_coverage_and_sample_download():
-    assert len(CHAMPION_META) >= 120
+    assert len(CHAMPION_META) >= 155
+    for pro_champ in ("Garen", "Naafiri", "Nasus", "Qiyana", "Zaahen", "Aurora", "Ambessa"):
+        assert pro_champ in CHAMPION_META
     with TestClient(app) as client:
         dl = client.get("/api/series/grid-c9-tl-bo5-01/download?data_mode=demo")
         assert dl.status_code == 200

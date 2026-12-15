@@ -407,10 +407,16 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDataUpdated = async (switchToLive?: boolean, addedSeries?: ParsedSeries) => {
+  const handleDataUpdated = async (
+    switchToLive?: boolean,
+    addedSeries?: ParsedSeries | ParsedSeries[]
+  ) => {
     let nextCache = liveSeriesCache;
-    if (addedSeries && !addedSeries.is_synthetic) {
-      nextCache = [addedSeries, ...liveSeriesCache.filter((s) => s.series_id !== addedSeries.series_id)];
+    const incoming = addedSeries ? (Array.isArray(addedSeries) ? addedSeries : [addedSeries]) : [];
+    const realIncoming = incoming.filter((s) => !s.is_synthetic);
+    if (realIncoming.length > 0) {
+      const incomingIds = new Set(realIncoming.map((s) => s.series_id));
+      nextCache = [...realIncoming, ...liveSeriesCache.filter((s) => !incomingIds.has(s.series_id))];
       setLiveSeriesCache(nextCache);
       writeCachedLiveSeries(nextCache);
     }
