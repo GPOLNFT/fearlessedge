@@ -309,13 +309,18 @@ def analyze_comp(champions: List[str]) -> Dict[str, object]:
             ("1-3-1 Splitpush", split_score),
             ("Scaling Front-to-Back", front_to_back_score),
         ]
-        win_condition = max(buckets, key=lambda b: b[1])[0]
-        if early >= scaling + 2:
-            tempo_window = "Early-Mid Tempo"
-        elif scaling >= early + 2:
-            tempo_window = "Late Scaling"
+        top_score = max(score for _, score in buckets)
+        if top_score <= 0:
+            win_condition = "Unclassified / Balanced"
+            tempo_window = "Standard Curve"
         else:
-            tempo_window = "Balanced Curve"
+            win_condition = max(buckets, key=lambda b: b[1])[0]
+            if early >= scaling + 2:
+                tempo_window = "Early-Mid Tempo"
+            elif scaling >= early + 2:
+                tempo_window = "Late Scaling"
+            else:
+                tempo_window = "Balanced Curve"
 
     return {
         "picks_count": n,

@@ -54,6 +54,7 @@ from .seed_sample_jsonl import seed_all_sample_jsonl
 STARTER_GITHUB_BASE = "https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/lol"
 STARTER_CSV_URL = f"{STARTER_GITHUB_BASE}/series.csv"
 STARTER_FILE_RE = re.compile(r"^(?:lol/)?(events_\d+_grid\.jsonl\.zst)$")
+MAX_COMPRESSED_STARTER_BYTES = 25 * 1024 * 1024  # 25 MB archive safety limit
 STARTER_PRESET_MAP: Dict[str, List[str]] = {
     "cloud9-bundle": ["events_3000374_grid.jsonl.zst", "events_2754509_grid.jsonl.zst"],
     "cloud9-tl-bo5": ["events_3000374_grid.jsonl.zst"],
@@ -100,22 +101,24 @@ def _resolve_store_for_request(
     mode: DataMode,
     live_series: Optional[List[ParsedSeries]] = None,
 ) -> FearlessDataStore:
-    base = _get_store(mode)
-    if mode != "live" or not live_series:
-        return base
+    """
+    Isolate every request using client-supplied live_series on a per-request store so
+    different visitors can never leak into or overwrite the global LIVE_STORE.
+    """
+    if mode != "live":
+        return _get_store("demo")
+    if live_series is None:
+        return _get_store("live")
     for s in live_series:
         if s.is_synthetic:
             raise HTTPException(
                 status_code=400,
                 detail="Synthetic demo series cannot be injected into LIVE mode.",
             )
-    merged = FearlessDataStore("live")
-    for existing in base.series_by_id.values():
-        merged.add_series(existing)
+    request_store = FearlessDataStore("live")
     for item in live_series:
-        LIVE_STORE.add_series(item)
-        merged.add_series(item)
-    return merged
+        request_store.add_series(item)
+    return request_store
 
 
 def _allowed_origins() -> List[str]:
@@ -354,7 +357,8 @@ def post_macro_fingerprint(
 
 @app.post("/api/live/hydrate")
 def hydrate_live_session(req: LiveMacroRequest) -> Dict[str, object]:
-    store = _resolve_store_for_request("live", req.live_series)
+    """Stateless session hydration: strictly uses caller-supplied live_series."""
+    store = _resolve_store_for_request("live", req.live_series if req.live_series is not None else [])
     return {
         "teams": [t.model_dump() for t in store.list_teams()],
         "series": [s.model_dump() for s in store.list_series()],
@@ -376,13 +380,30 @@ async def _fetch_starter_archive(client: httpx.AsyncClient, fname: str) -> Parse
             detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
         )
     raw = resp.content
-    text = decode_jsonl_payload(raw)
-    return parse_grid_jsonl_lines(
-        text.splitlines(),
-        source_file=fname,
-        is_synthetic=False,
-        data_source=f"Official Cloud9 Starter GitHub ({fname})",
-    )
+    if len(raw) > MAX_COMPRESSED_STARTER_BYTES:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Starter archive '{fname}' exceeds compressed size safety limit.",
+        )
+    try:
+        text = decode_jsonl_payload(raw)
+        parsed = parse_grid_jsonl_lines(
+            text.splitlines(),
+            source_file=fname,
+            is_synthetic=False,
+            data_source=f"Official Cloud9 Starter GitHub ({fname})",
+        )
+    except (JsonlParseError, ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Corrupt or invalid starter archive '{fname}': {exc}",
+        ) from exc
+    if not parsed.games:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Starter archive '{fname}' contained no parseable games.",
+        )
+    return parsed
 
 
 @app.get("/api/starter/series")
@@ -453,9 +474,8 @@ async def search_starter_catalog(
 @app.post("/api/live/load-starter")
 async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, object]:
     """
-    Zero-friction LIVE mode loader: fetches real .jsonl.zst match archives directly at runtime
-    from Cloud9's official stl-hackathon-2026-grid-starter repository (no API key or repo
-    redistribution required). Fails explicitly on network errors — never substitutes demo data.
+    Zero-friction stateless LIVE mode loader: fetches real .jsonl.zst match archives from
+    Cloud9's official stl-hackathon-2026-grid-starter repository without mutating global LIVE_STORE.
     """
     filenames = STARTER_PRESET_MAP.get(req.preset)
     if not filenames:
@@ -464,13 +484,14 @@ async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, obj
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
         parsed_list = await asyncio.gather(*(_fetch_starter_archive(client, fn) for fn in filenames))
 
+    req_store = FearlessDataStore("live")
     for parsed in parsed_list:
-        LIVE_STORE.add_series(parsed)
+        req_store.add_series(parsed)
 
     return {
         "loaded_count": len(parsed_list),
         "series": [p.model_dump() for p in parsed_list],
-        "teams": [t.model_dump() for t in LIVE_STORE.list_teams()],
+        "teams": [t.model_dump() for t in req_store.list_teams()],
     }
 
 
@@ -478,7 +499,7 @@ async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, obj
 async def load_selected_starter_files(req: StarterFilesLoadRequest) -> Dict[str, object]:
     """
     Stream user-selected .jsonl.zst series directly from Cloud9's official starter repository
-    after strict filename allowlist validation (prevents SSRF / path traversal).
+    after strict filename allowlist validation (prevents SSRF / path traversal), isolated per request.
     """
     safe_files: List[str] = []
     for raw_name in req.filenames:
@@ -495,13 +516,14 @@ async def load_selected_starter_files(req: StarterFilesLoadRequest) -> Dict[str,
     async with httpx.AsyncClient(timeout=25.0, follow_redirects=True) as client:
         parsed_list = await asyncio.gather(*(_fetch_starter_archive(client, fn) for fn in safe_files))
 
+    req_store = FearlessDataStore("live")
     for parsed in parsed_list:
-        LIVE_STORE.add_series(parsed)
+        req_store.add_series(parsed)
 
     return {
         "loaded_count": len(parsed_list),
         "series": [p.model_dump() for p in parsed_list],
-        "teams": [t.model_dump() for t in LIVE_STORE.list_teams()],
+        "teams": [t.model_dump() for t in req_store.list_teams()],
     }
 
 
@@ -541,7 +563,9 @@ async def upload_jsonl(file: UploadFile = File(...)) -> ParsedSeries:
         raise HTTPException(
             status_code=400, detail="No valid game events found in uploaded JSONL."
         )
-    LIVE_STORE.add_series(parsed)
+    # On multi-tenant serverless Vercel deployments, keep uploads strictly scoped to the caller session
+    if os.getenv("VERCEL") != "1":
+        LIVE_STORE.add_series(parsed)
     return parsed
 
 

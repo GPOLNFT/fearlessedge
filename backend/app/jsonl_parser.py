@@ -308,13 +308,14 @@ def _infer_team_roles_for_game(
             used.add("MID")
             rem = rem[1:]
 
-    # 5. Fallback positional order for any unresolved players (e.g. minimal test payloads)
+    # 5. Fallback positional order for any unresolved players (guards >5 roster entries)
     for rec in records:
         if rec["name"] not in assigned:
             preferred = ROLE_ORDER[rec["idx"] % 5]
-            role = preferred if preferred not in used else next(
-                r for r in ROLE_ORDER if r not in used
-            )
+            if preferred not in used:
+                role = preferred
+            else:
+                role = next((r for r in ROLE_ORDER if r not in used), preferred)
             assigned[rec["name"]] = role
             used.add(role)
 

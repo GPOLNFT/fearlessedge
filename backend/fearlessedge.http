@@ -14,14 +14,15 @@ Accept: application/json
 GET http://127.0.0.1:8000/api/teams?data_mode=demo
 Accept: application/json
 
-### 4. Validate Single Draft Action (Rejects invalid turn / Fearless lock)
+### 4. Validate Single Draft Action (Rejects invalid PICK during Ban Phase 1)
 POST http://127.0.0.1:8000/api/draft/validate-action
 Content-Type: application/json
 
 {
-  "champion": "Azir",
-  "action_type": "BAN",
+  "champion": "Orianna",
+  "action_type": "PICK",
   "acting_side": "BLUE",
+  "role": "MID",
   "series_format": "Bo5",
   "fearless_mode": "hard",
   "current_game_number": 3,
@@ -86,4 +87,12 @@ Content-Type: application/json
 
 {
   "preset": "cloud9-bundle"
+}
+
+### 10. Pro Team Scout Selected Series Stream (Gen.G vs T1 Bo5)
+POST http://127.0.0.1:8000/api/live/load-starter-files
+Content-Type: application/json
+
+{
+  "filenames": ["events_2847265_grid.jsonl.zst"]
 }

@@ -595,7 +595,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                       style={{ padding: "2px 8px", fontSize: 10.5 }}
                       onClick={() => {
                         const txt = [
-                          `FearlessEdge G${currentGameNumber} (${fearlessMode.toUpperCase()}) · ${blueTeamLabel} vs ${redTeamLabel}`,
+                          `FearlessEdge G${currentGameNumber} (${fearlessMode.toUpperCase()}) - ${blueTeamLabel} vs ${redTeamLabel}`,
                           simResult.draft_edge ? `Edge: ${simResult.draft_edge.headline}` : "",
                           ...(simResult.how_to_win_insights || []).map((t) => `- ${t}`),
                         ]
@@ -610,7 +610,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                       {copiedPlan ? "Copied" : "Copy Plan"}
                     </button>
                   </div>
-                  {simResult.how_to_win_insights.slice(0, 2).map((tip, idx) => (
+                  {simResult.how_to_win_insights.slice(0, 3).map((tip, idx) => (
                     <div
                       key={idx}
                       style={{
@@ -620,7 +620,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                         marginTop: idx > 0 ? 3 : 0,
                       }}
                     >
-                      • {tip}
+                      - {tip}
                     </div>
                   ))}
                 </div>
@@ -636,14 +636,24 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                     background: "rgba(245, 158, 11, 0.08)",
                     fontSize: 11,
                     color: "#fde68a",
-                    lineHeight: 1.4,
+                    lineHeight: 1.45,
                   }}
                 >
                   <strong style={{ letterSpacing: "0.04em" }}>FLEX THREAT RADAR: </strong>
                   {simResult.flex_threats.slice(0, 2).map((ft) => (
-                    <span key={ft.champion} style={{ marginRight: 8 }}>
-                      {ft.champion} ({ft.possible_roles.join("/")})
-                    </span>
+                    <div key={ft.champion} style={{ marginTop: 2 }}>
+                      <strong>
+                        {ft.champion} ({ft.possible_roles.join("/")})
+                      </strong>
+                      {ft.constrained_roles.length > 0 && (
+                        <span style={{ color: "#fca5a5", marginLeft: 6 }}>
+                          [Pinched: {ft.constrained_roles.join(", ")}]
+                        </span>
+                      )}
+                      <span style={{ color: "var(--text-secondary)", marginLeft: 6 }}>
+                        {ft.summary}
+                      </span>
+                    </div>
                   ))}
                 </div>
               )}

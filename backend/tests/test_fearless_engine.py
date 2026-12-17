@@ -14,8 +14,21 @@ from app.fearless_engine import (
 )
 from app.grid_client import GridApiError, GridClient
 from app.jsonl_parser import JsonlParseError, decode_jsonl_payload, parse_grid_jsonl_lines
-from app.main import DEMO_STORE, LIVE_STORE, app, bootstrap_store
+from app.main import DEMO_STORE, LIVE_STORE, _STARTER_CSV_CACHE, app, bootstrap_store
 from app.models import DraftPick, FearlessSimulationRequest, GameDraft
+
+
+@pytest.fixture(autouse=True)
+def _isolate_global_stores():
+    LIVE_STORE.series_by_id.clear()
+    LIVE_STORE.team_names.clear()
+    _STARTER_CSV_CACHE["rows"] = []
+    _STARTER_CSV_CACHE["fetched_at"] = 0.0
+    yield
+    LIVE_STORE.series_by_id.clear()
+    LIVE_STORE.team_names.clear()
+    _STARTER_CSV_CACHE["rows"] = []
+    _STARTER_CSV_CACHE["fetched_at"] = 0.0
 
 
 def test_jsonl_parser_and_malformed_guards():
@@ -705,9 +718,41 @@ def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
         assert data["series"][0]["is_synthetic"] is False
         assert len(data["series"][0]["raw_preview_lines"]) >= 2
 
-        raw_prev = client.get("/api/series/2754509/raw?data_mode=live").json()
-        assert raw_prev["is_synthetic"] is False
-        assert len(raw_prev["lines"]) >= 2
+        # Must NEVER leak starter series into global LIVE_STORE across sessions
+        assert client.get("/api/series?data_mode=live").json() == []
+        assert client.get("/api/health").json()["live_series_loaded"] == 0
+
+        # Empty-games archive must fail with explicit 422
+        empty_zst = zstd.ZstdCompressor().compress(
+            json.dumps({
+                "seriesId": "2754510",
+                "occurredAt": "2025-02-03T00:08:00.000Z",
+                "events": [{"type": "tournament-started-series", "seriesState": {"format": "best-of-3", "teams": [{"id": "47351", "name": "Cloud9 Kia"}, {"id": "340", "name": "FlyQuest"}]}}],
+            }).encode("utf-8")
+        )
+
+        class _EmptyGamesResp:
+            status_code = 200
+            content = empty_zst
+
+        async def _empty_get(self, url, *args, **kwargs):
+            return _EmptyGamesResp()
+
+        monkeypatch.setattr(httpx.AsyncClient, "get", _empty_get)
+        empty_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
+        assert empty_resp.status_code == 422
+
+        # Corrupt zst archive must fail explicitly with 502 (not 500)
+        class _CorruptResp:
+            status_code = 200
+            content = b"not-valid-zstd-payload"
+
+        async def _corrupt_get(self, url, *args, **kwargs):
+            return _CorruptResp()
+
+        monkeypatch.setattr(httpx.AsyncClient, "get", _corrupt_get)
+        corrupt_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
+        assert corrupt_resp.status_code == 502
 
 
 def test_starter_catalog_search_and_flex_threat_radar(monkeypatch):
@@ -775,3 +820,122 @@ def test_starter_catalog_search_and_flex_threat_radar(monkeypatch):
 
     tf_comp = analyze_comp(["Ornn", "Sejuani", "Orianna", "Rell"])
     assert tf_comp["win_condition"] == "Teamfight Engage"
+
+
+def test_session_isolation_parser_six_players_and_unknown_comp():
+    import json
+    from app.champion_meta import analyze_comp
+
+    # 1. Unknown champions do not falsely default to Teamfight Engage
+    unknown_comp = analyze_comp(["UnknownAlpha", "UnknownBeta"])
+    assert unknown_comp["win_condition"] == "Unclassified / Balanced"
+
+    # 2. >5 roster entries do not raise StopIteration in role resolver
+    six_player_line = json.dumps({
+        "seriesId": "s-six-1",
+        "occurredAt": "2026-10-01T12:00:00Z",
+        "events": [
+            {
+                "type": "tournament-started-series",
+                "seriesState": {
+                    "format": "best-of-3",
+                    "teams": [{"id": "A", "name": "Alpha"}, {"id": "B", "name": "Beta"}],
+                },
+            },
+            {"type": "series-started-game", "gameNumber": 1, "blueTeamId": "A", "redTeamId": "B"},
+            {
+                "type": "team-picked-champion",
+                "gameNumber": 1,
+                "teamId": "A",
+                "side": "BLUE",
+                "playerName": "P1",
+                "role": "TOP",
+                "champion": "Ornn",
+            },
+            {
+                "type": "series-ended-game",
+                "sequenceNumber": 1,
+                "seriesState": {
+                    "games": [
+                        {
+                            "sequenceNumber": 1,
+                            "teams": [
+                                {
+                                    "id": "A",
+                                    "name": "Alpha",
+                                    "side": "blue",
+                                    "won": True,
+                                    "players": [
+                                        {"name": "P1", "character": {"name": "Ornn"}},
+                                        {"name": "P2", "character": {"name": "Vi"}},
+                                        {"name": "P3", "character": {"name": "Azir"}},
+                                        {"name": "P4", "character": {"name": "Jhin"}},
+                                        {"name": "P5", "character": {"name": "Rell"}},
+                                        {"name": "Sub6", "character": {"name": "Braum"}},
+                                    ],
+                                },
+                                {
+                                    "id": "B",
+                                    "name": "Beta",
+                                    "side": "red",
+                                    "won": False,
+                                    "players": [
+                                        {"name": "E1", "character": {"name": "Rumble"}},
+                                        {"name": "E2", "character": {"name": "Skarner"}},
+                                        {"name": "E3", "character": {"name": "Orianna"}},
+                                        {"name": "E4", "character": {"name": "Corki"}},
+                                        {"name": "E5", "character": {"name": "Nautilus"}},
+                                    ],
+                                },
+                            ],
+                        }
+                    ]
+                },
+            },
+        ],
+    })
+    parsed_six = parse_grid_jsonl_lines([six_player_line], is_synthetic=False, data_source="Six Test")
+    assert len(parsed_six.games) == 1
+
+    # 3. LIVE hydrate & simulate with caller live_series are isolated from global LIVE_STORE
+    with TestClient(app) as client:
+        sim = client.post(
+            "/api/simulate/fearless",
+            json={
+                "data_mode": "live",
+                "my_team_id": "A",
+                "opponent_team_id": "B",
+                "series_format": "Bo3",
+                "fearless_mode": "hard",
+                "current_game_number": 1,
+                "live_series": [parsed_six.model_dump()],
+            },
+        )
+        assert sim.status_code == 200
+        assert len(LIVE_STORE.series_by_id) == 0
+
+        # Empty hydrate returns empty even if another series exists in global LIVE_STORE
+        LIVE_STORE.add_series(parsed_six)
+        empty_hydrate = client.post("/api/live/hydrate", json={"data_mode": "live", "live_series": []})
+        assert empty_hydrate.status_code == 200
+        assert empty_hydrate.json() == {"teams": [], "series": []}
+
+        # 4. Validate-action rejects PICK during Ban Phase 1 (step 0)
+        invalid_pick = client.post(
+            "/api/draft/validate-action",
+            json={
+                "champion": "Orianna",
+                "action_type": "PICK",
+                "acting_side": "BLUE",
+                "role": "MID",
+                "series_format": "Bo5",
+                "fearless_mode": "hard",
+                "current_game_number": 3,
+                "my_team_id": "A",
+                "opponent_team_id": "B",
+                "my_side_current_game": "BLUE",
+                "active_draft_step": 0,
+            },
+        )
+        assert invalid_pick.status_code == 200
+        assert invalid_pick.json()["valid"] is False

@@ -605,7 +605,7 @@ def _compute_flex_threats(
                 f"<=2 comfort picks left if flexed elsewhere."
             )
         else:
-            summary = f"{pick.champion} threatens {roles_str} flex — delay counter-pick or squeeze secondary role."
+            summary = f"{pick.champion} threatens {roles_str} flex: delay counter-pick or squeeze secondary role."
         threats.append(
             FlexThreat(
                 champion=pick.champion,
@@ -1026,7 +1026,7 @@ def simulate_fearless_draft(
         opponent_duos=opponent_duos,
     )
     if flex_threats:
-        how_to_win = [f"Flex Radar: {flex_threats[0].summary}", *how_to_win][:3]
+        how_to_win = [*how_to_win[:2], f"Flex Radar: {flex_threats[0].summary}"][:3]
 
     opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
     my_games, my_series = store.count_team_matches(req.my_team_id)

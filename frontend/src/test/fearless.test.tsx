@@ -501,7 +501,189 @@ describe("App Data Modes & Empty Live State", () => {
     expect(simLivePayloads[0].live_series).toHaveLength(1);
   });
 
-  it("renders FLEX THREAT RADAR, HOW TO WIN PLAN, and Comp Win-Condition identity in DraftWarRoom", () => {
+  it("strips raw_preview_lines from API requests, avoids wrong-series fallback, displays provenance series_count, and clears Demo teams on LIVE hydrate failure", async () => {
+    const seriesA: ParsedSeries = {
+      series_id: "3000374",
+      date: "2026-09-27",
+      tournament_name: "LCS 2026",
+      patch: "26.07",
+      format: "Bo5",
+      blue_team_id: "47363",
+      blue_team_name: "Team Liquid Alienware",
+      red_team_id: "47351",
+      red_team_name: "Cloud9 Kia",
+      source_file: "events_3000374_grid.jsonl.zst",
+      data_source: "Official Starter",
+      is_synthetic: false,
+      imported_at: "2026-09-27T20:00:00Z",
+      raw_preview_lines: ['{"line":"should-not-be-sent-to-simulate"}'],
+      games: [
+        {
+          game_number: 1,
+          blue_team_id: "47363",
+          red_team_id: "47351",
+          duration_seconds: 1800,
+          blue_bans: ["Azir"],
+          red_bans: ["Corki"],
+          blue_picks: [{ champion: "Rumble", role: "TOP", side: "BLUE" }],
+          red_picks: [{ champion: "Aurora", role: "MID", side: "RED" }],
+        },
+        {
+          game_number: 2,
+          blue_team_id: "47351",
+          red_team_id: "47363",
+          duration_seconds: 1850,
+          blue_bans: [],
+          red_bans: [],
+          blue_picks: [{ champion: "Syndra", role: "MID", side: "BLUE" }],
+          red_picks: [{ champion: "Jhin", role: "BOT", side: "RED" }],
+        },
+      ],
+    };
+
+    const capturedSims: Array<{
+      prior_games: unknown[];
+      current_game_number: number;
+      my_team_id: string;
+      opponent_team_id: string;
+      live_series?: Array<{ raw_preview_lines?: string[] }>;
+    }> = [];
+
+    const teamsDemo = [
+      { team_id: "C9", team_name: "Cloud9", region: "LTA", games_played: 4, series_played: 2, win_rate_pct: 50, roster: {}, data_mode: "demo", is_synthetic: true },
+      { team_id: "TL", team_name: "Team Liquid", region: "LTA", games_played: 4, series_played: 2, win_rate_pct: 50, roster: {}, data_mode: "demo", is_synthetic: true },
+      { team_id: "FLY", team_name: "FlyQuest", region: "LTA", games_played: 3, series_played: 1, win_rate_pct: 66, roster: {}, data_mode: "demo", is_synthetic: true },
+    ];
+    const demoSeries: ParsedSeries[] = [
+      {
+        ...seriesA,
+        series_id: "demo-c9-tl",
+        blue_team_id: "C9",
+        blue_team_name: "Cloud9",
+        red_team_id: "TL",
+        red_team_name: "Team Liquid",
+        is_synthetic: true,
+        raw_preview_lines: [],
+      },
+      {
+        ...seriesA,
+        series_id: "demo-c9-fly",
+        blue_team_id: "C9",
+        blue_team_name: "Cloud9",
+        red_team_id: "FLY",
+        red_team_name: "FlyQuest",
+        is_synthetic: true,
+        raw_preview_lines: [],
+      },
+    ];
+
+    sessionStorage.clear();
+    let failNextHydrate = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/teams?data_mode=demo")) return new Response(JSON.stringify(teamsDemo), { status: 200 });
+      if (url.includes("/api/series?data_mode=demo")) return new Response(JSON.stringify(demoSeries), { status: 200 });
+      if (url.includes("/api/live/load-starter")) {
+        return new Response(JSON.stringify({ loaded_count: 1, series: [seriesA], teams: [] }), { status: 200 });
+      }
+      if (url.includes("/api/live/hydrate")) {
+        if (failNextHydrate) {
+          return new Response(JSON.stringify({ detail: "Simulated hydrate failure" }), { status: 502 });
+        }
+        return new Response(
+          JSON.stringify({
+            teams: [
+              { team_id: "47363", team_name: "Team Liquid Alienware", region: "GRID Pro", games_played: 2, series_played: 1, win_rate_pct: 50, roster: {}, data_mode: "live", is_synthetic: false },
+              { team_id: "47351", team_name: "Cloud9 Kia", region: "GRID Pro", games_played: 2, series_played: 1, win_rate_pct: 50, roster: {}, data_mode: "live", is_synthetic: false },
+            ],
+            series: [seriesA],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/simulate/fearless")) {
+        const body = JSON.parse(String(init?.body || "{}"));
+        capturedSims.push(body);
+        return new Response(
+          JSON.stringify({
+            ...MOCK_SIM,
+            provenance: {
+              ...MOCK_SIM.provenance,
+              data_mode: body.data_mode,
+              is_synthetic: body.data_mode === "demo",
+              matches_count: 10,
+              series_count: 4,
+            },
+            my_team_id: body.my_team_id,
+            opponent_team_id: body.opponent_team_id,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/report/dossier")) {
+        return new Response(
+          JSON.stringify({
+            provenance: MOCK_SIM.provenance,
+            matchup_title: "Match",
+            generated_by: "FearlessEdge",
+            series_format: "Bo5",
+            fearless_mode: "hard",
+            recommended_side: "BLUE",
+            side_rationale: "Blue",
+            executive_verdict: "Verdict",
+            assumptions_summary: [],
+            opponent_collapse_curves: [],
+            priority_ban_plan: [],
+            duo_threats: [],
+            macro_counter_bullets: [],
+            markdown_report: "# Dossier",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(<App />);
+
+    // Provenance pill uses provenance.series_count (4), not demoSeries.length (2)
+    await waitFor(() => {
+      expect(screen.getByTestId("data-mode-banner")).toHaveTextContent(/10 Games \/ 4 Series/i);
+    });
+
+    // Switch My Team to FLY -> opponent is TL -> NO direct FLY vs TL series exists -> must NOT seed C9 vs TL prior games
+    const mySelect = screen.getAllByRole("combobox")[0];
+    fireEvent.change(mySelect, { target: { value: "FLY" } });
+    await waitFor(() => {
+      const flySim = capturedSims.find((s) => s.my_team_id === "FLY" && s.opponent_team_id === "TL");
+      expect(flySim).toBeDefined();
+      expect(flySim?.prior_games).toHaveLength(0);
+      expect(flySim?.current_game_number).toBe(1);
+    });
+
+    // Load starter -> slimSimPayload strips raw_preview_lines before sending to /api/simulate/fearless
+    fireEvent.click(screen.getByRole("button", { name: /LIVE GRID DATA/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /1-Click Load Official Cloud9 Matches/i }));
+    await waitFor(() => {
+      const liveCall = capturedSims.find((s) => s.live_series && s.live_series.length > 0);
+      expect(liveCall).toBeDefined();
+      expect(liveCall?.live_series?.[0]?.raw_preview_lines).toEqual([]);
+    });
+
+    // If LIVE hydrate fails from DEMO mode, Demo teams must be cleared and empty LIVE state shown
+    sessionStorage.setItem("fearlessedge_live_series_v1", JSON.stringify([seriesA]));
+    fireEvent.click(screen.getByRole("button", { name: /DEMO \/ SYNTHETIC/i }));
+    await waitFor(() => expect(screen.getAllByRole("combobox")).toHaveLength(2));
+    failNextHydrate = true;
+    fireEvent.click(screen.getByRole("button", { name: /LIVE GRID DATA/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Simulated hydrate failure/i)).toBeInTheDocument();
+      expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders all 3 HOW TO WIN insights and Flex Threat summary + pinched roles in DraftWarRoom", () => {
     const richSim: FearlessSimulationResponse = {
       ...MOCK_SIM,
       blue_comp: {
@@ -523,14 +705,15 @@ describe("App Data Modes & Empty Live State", () => {
       },
       how_to_win_insights: [
         "Pinch APA (MID): Ban Ziggs to strip 41% comfort pool.",
-        "Flex Radar: Aurora threatens MID / TOP flex.",
+        "Punish AD-Heavy Draft: stack armor.",
+        "Flex Radar: Aurora flexes MID / TOP; TOP has <=2 comfort picks left if flexed elsewhere.",
       ],
       flex_threats: [
         {
           champion: "Aurora",
           possible_roles: ["MID", "TOP"],
           constrained_roles: ["TOP"],
-          summary: "Aurora flexes MID / TOP; TOP has <=2 comfort picks left.",
+          summary: "Aurora flexes MID / TOP; TOP has <=2 comfort picks left if flexed elsewhere.",
         },
       ],
     };
@@ -558,8 +741,10 @@ describe("App Data Modes & Empty Live State", () => {
 
     expect(screen.getByText(/HOW TO WIN PLAN/i)).toBeInTheDocument();
     expect(screen.getByText(/Pinch APA \(MID\): Ban Ziggs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Punish AD-Heavy Draft/i)).toBeInTheDocument();
     expect(screen.getByText(/FLEX THREAT RADAR:/i)).toBeInTheDocument();
     expect(screen.getByText(/Aurora \(MID\/TOP\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/\[Pinched: TOP\]/i)).toBeInTheDocument();
     expect(screen.getByText("Teamfight Engage")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Plan/i })).toBeInTheDocument();
   });

@@ -49,23 +49,33 @@ import { COMPETITIVE_DRAFT_ORDER, validateNextDraftAction } from "./utils/draftR
 type ActiveTab = "fearless" | "pools" | "dossier" | "macro" | "grid" | "guide";
 
 const LIVE_CACHE_KEY = "fearlessedge_live_series_v1";
+const MAX_CACHED_LIVE_SERIES = 8;
 
 function readCachedLiveSeries(): ParsedSeries[] {
   try {
     const raw = sessionStorage.getItem(LIVE_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ParsedSeries[]) : [];
+    return Array.isArray(parsed) ? (parsed as ParsedSeries[]).slice(0, MAX_CACHED_LIVE_SERIES) : [];
   } catch {
     return [];
   }
 }
 
-function writeCachedLiveSeries(list: ParsedSeries[]) {
+function writeCachedLiveSeries(list: ParsedSeries[]): boolean {
+  const capped = list.slice(0, MAX_CACHED_LIVE_SERIES);
   try {
-    sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(list));
+    sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(capped));
+    return true;
   } catch {
-    // ignore storage quota errors
+    // Retry once without cached raw preview lines before surfacing quota warning
+    try {
+      const compact = capped.map((s) => ({ ...s, raw_preview_lines: [] }));
+      sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(compact));
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -119,13 +129,13 @@ export const App: React.FC = () => {
 
   const autoSeedPriorGames = useCallback(
     (myId: string, oppId: string, allSeries: ParsedSeries[]) => {
-      const match =
-        allSeries.find(
-          (s) =>
-            (s.blue_team_id === myId && s.red_team_id === oppId) ||
-            (s.blue_team_id === oppId && s.red_team_id === myId)
-        ) || allSeries[0];
+      const match = allSeries.find(
+        (s) =>
+          (s.blue_team_id === myId && s.red_team_id === oppId) ||
+          (s.blue_team_id === oppId && s.red_team_id === myId)
+      );
 
+      clearCurrentGameDraft();
       if (match) {
         setSeriesFormat(match.format);
         setPriorGames(match.games);
@@ -133,8 +143,12 @@ export const App: React.FC = () => {
       } else {
         setPriorGames([]);
         setCurrentGameNumber(1);
+        if (allSeries.length > 0 && myId && oppId) {
+          setStageNotice(
+            `No direct head-to-head series for ${myId} vs ${oppId}: starting clean at Game 1 (use Load Sim in GRID & JSONL to seed any series).`
+          );
+        }
       }
-      clearCurrentGameDraft();
     },
     [clearCurrentGameDraft]
   );
@@ -149,23 +163,26 @@ export const App: React.FC = () => {
         const activeCache = overrideLiveCache ?? liveSeriesRef.current;
         let tList: TeamSummary[] = [];
         let sList: ParsedSeries[] = [];
-        if (targetMode === "live" && activeCache.length > 0) {
-          const hydrated = await api.hydrateLive(activeCache);
-          tList = hydrated.teams;
-          sList = hydrated.series;
+        if (targetMode === "live") {
+          if (activeCache.length > 0) {
+            const hydrated = await api.hydrateLive(activeCache);
+            const rawById = new Map(
+              activeCache.map((s) => [s.series_id, s.raw_preview_lines || []])
+            );
+            tList = hydrated.teams;
+            sList = hydrated.series.map((s) => ({
+              ...s,
+              raw_preview_lines:
+                s.raw_preview_lines && s.raw_preview_lines.length > 0
+                  ? s.raw_preview_lines
+                  : rawById.get(s.series_id) ?? [],
+            }));
+          }
         } else {
           [tList, sList] = await Promise.all([
             api.listTeams(targetMode),
             api.listSeries(targetMode),
           ]);
-          if (targetMode === "live" && sList.length > 0 && activeCache.length === 0) {
-            const realFromServer = sList.filter((s) => !s.is_synthetic);
-            if (realFromServer.length > 0) {
-              liveSeriesRef.current = realFromServer;
-              setLiveSeriesCache(realFromServer);
-              writeCachedLiveSeries(realFromServer);
-            }
-          }
         }
         setTeams(tList);
         setSeriesList(sList);
@@ -184,9 +201,16 @@ export const App: React.FC = () => {
           autoSeedPriorGames(nextMy, nextOpp, sList);
         } else {
           setPriorGames([]);
+          setCurrentGameNumber(1);
           clearCurrentGameDraft();
         }
       } catch (err) {
+        // Clear previous mode teams/series so Demo teams never linger in failed LIVE state
+        setTeams([]);
+        setSeriesList([]);
+        setPriorGames([]);
+        setCurrentGameNumber(1);
+        clearCurrentGameDraft();
         setError(err instanceof Error ? err.message : "Failed to load FearlessEdge dataset");
       }
     },
@@ -432,10 +456,18 @@ export const App: React.FC = () => {
     const realIncoming = incoming.filter((s) => !s.is_synthetic);
     if (realIncoming.length > 0) {
       const incomingIds = new Set(realIncoming.map((s) => s.series_id));
-      nextCache = [...realIncoming, ...liveSeriesRef.current.filter((s) => !incomingIds.has(s.series_id))];
+      nextCache = [
+        ...realIncoming,
+        ...liveSeriesRef.current.filter((s) => !incomingIds.has(s.series_id)),
+      ].slice(0, MAX_CACHED_LIVE_SERIES);
       liveSeriesRef.current = nextCache;
       setLiveSeriesCache(nextCache);
-      writeCachedLiveSeries(nextCache);
+      const saved = writeCachedLiveSeries(nextCache);
+      if (!saved) {
+        setError(
+          "Browser sessionStorage quota exceeded; loaded LIVE series remain active in memory for this tab only."
+        );
+      }
     }
     if (switchToLive) {
       if (dataMode === "live") {
@@ -469,7 +501,7 @@ export const App: React.FC = () => {
     setOppTeamId(s.red_team_id);
     setSeriesFormat(s.format);
     setPriorGames(s.games);
-    setCurrentGameNumber(Math.min(5, Math.max(1, Math.min(3, s.games.length))));
+    setCurrentGameNumber(Math.min(5, Math.max(1, s.games.length)));
     clearCurrentGameDraft();
     setActiveTab("fearless");
   };
@@ -849,8 +881,8 @@ export const App: React.FC = () => {
               data-testid="data-mode-banner"
               title={
                 dataMode === "demo"
-                  ? `Synthetic demo dataset: ${simResult?.provenance.matches_count ?? 0} analyzed games for this matchup across ${seriesList.length} seeded series files — NOT real pro match stats.`
-                  : `Live GRID / Uploaded data: ${simResult?.provenance.matches_count ?? 0} matchup games across ${seriesList.length} imported series — zero synthetic fallback.`
+                  ? `Synthetic demo dataset: ${simResult?.provenance.matches_count ?? 0} matchup games across ${simResult?.provenance.series_count ?? 0} series (${seriesList.length} total in Demo store) - NOT real pro match stats.`
+                  : `Live GRID / Uploaded data: ${simResult?.provenance.matches_count ?? 0} matchup games across ${simResult?.provenance.series_count ?? 0} series (${seriesList.length} loaded in session) - zero synthetic fallback.`
               }
             >
               <strong>
@@ -858,7 +890,7 @@ export const App: React.FC = () => {
               </strong>
               {simResult?.provenance && (
                 <span className="mono" style={{ opacity: 0.9 }}>
-                  · {simResult.provenance.matches_count} Games / {seriesList.length} Series
+                  {` (${simResult.provenance.matches_count} Games / ${simResult.provenance.series_count} Series)`}
                 </span>
               )}
             </div>

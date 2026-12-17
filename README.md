@@ -23,7 +23,7 @@
 ---
 
 ## 30-Second Judge Quickstart (No API Key Needed)
-1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA · 10 Games / 8 Series` across 6 teams, e.g., 10 matchup games analyzed for C9 vs TL).
+1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA (10 Games / 4 Series)` analyzed for the C9 vs TL matchup out of 8 seeded demo series).
 2. **Switch to Real Pro Data in 1 Click:** Click **`1-Click Cloud9 Live`** in the top bar (streams real `events_3000374_grid.jsonl.zst` & `events_2754509_grid.jsonl.zst` directly from Cloud9's official starter repo with zero API keys).
 3. **Inspect All 4 Coaching Views + Raw Telemetry:**
    - **Draft Stage:** 20-step competitive pick/ban tracker, live 30s clock, `Copy Plan` button, and Heuristic Draft Edge bar.
@@ -50,11 +50,11 @@ flowchart LR
 ## JetBrains Tooling Usage (PyCharm, WebStorm & HTTP Client)
 FearlessEdge is structured cleanly for JetBrains IDEs and **JetBrains Air / Junie** workflows:
 - **Run & Debug Configurations (`.idea/runConfigurations/`):**
-  - [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml) — Launches FastAPI (`uvicorn app.main:app --reload`) for breakpoint debugging in **PyCharm**.
-  - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) — Runs the Vite React/TS dev server inside **WebStorm**.
-  - [FearlessEdge_Tests.xml](.idea/runConfigurations/FearlessEdge_Tests.xml) — Executes the full `pytest` verification suite in 1 click.
-- **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3–5 simulations, and scouting dossiers directly inside the IDE editor without external tools.
-- **Deterministic Product + Multi-AI Build & Review ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while **Antigravity** build/browser agents + independent **DeepSeek**, **ChatGPT**, and **OpenCode** adversarial audits caught real UX/data defects (`Games / Series` clarity, Season 2026 `.jsonl.zst` role inference, serverless 404 races, `1-Click Cloud9 Live`) alongside PyCharm/WebStorm run configs and `11` `pytest` + `6` `vitest` checks. *(Final JetBrains IDE / JetBrains Air walkthrough screenshots can be added once hackathon license codes arrive.)*
+  - [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml) - Launches FastAPI (`uvicorn app.main:app --reload`) for breakpoint debugging in **PyCharm**.
+  - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) - Runs the Vite React/TS dev server inside **WebStorm**.
+  - **PyCharm `pytest` Runner:** Configure `backend/tests` with the repo `.venv` interpreter to execute all `13` backend tests in 1 click inside PyCharm.
+- **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3-5 simulations, starter catalog search, and scouting dossiers directly inside the IDE editor without external tools.
+- **Deterministic Product + Multi-AI Build & Review ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while **Antigravity** build/browser agents + independent **DeepSeek**, **ChatGPT**, and **OpenCode** adversarial audits caught real UX/data defects (`LIVE_STORE` session isolation, `Games / Series` provenance accuracy, Season 2026 `.jsonl.zst` role inference, `1-Click Cloud9 Live`) alongside PyCharm/WebStorm run configs and `13` `pytest` + `9` `vitest` checks.
 
 ---
 

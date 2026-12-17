@@ -13,6 +13,20 @@ import {
 
 const BASE = "/api";
 
+function slimLiveSeries(list?: ParsedSeries[]): ParsedSeries[] | undefined {
+  if (!list) return undefined;
+  return list.map((s) =>
+    s.raw_preview_lines && s.raw_preview_lines.length > 0
+      ? { ...s, raw_preview_lines: [] }
+      : s
+  );
+}
+
+function slimSimPayload(payload: FearlessSimulationRequest): FearlessSimulationRequest {
+  if (!payload.live_series) return payload;
+  return { ...payload, live_series: slimLiveSeries(payload.live_series) };
+}
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -70,14 +84,14 @@ export const api = {
     reqJson<FearlessSimulationResponse>(`${BASE}/simulate/fearless`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(slimSimPayload(payload)),
     }),
 
   getDossier: (payload: FearlessSimulationRequest) =>
     reqJson<ScoutingDossierResponse>(`${BASE}/report/dossier`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(slimSimPayload(payload)),
     }),
 
   getMacro: (teamId: string, dataMode: DataMode, liveSeries?: ParsedSeries[]) =>
@@ -85,7 +99,7 @@ export const api = {
       ? reqJson<MacroFingerprintResponse>(`${BASE}/macro/${encodeURIComponent(teamId)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ data_mode: "live", live_series: liveSeries }),
+          body: JSON.stringify({ data_mode: "live", live_series: slimLiveSeries(liveSeries) }),
         })
       : reqJson<MacroFingerprintResponse>(
           `${BASE}/macro/${encodeURIComponent(teamId)}?data_mode=${encodeURIComponent(dataMode)}`
@@ -95,7 +109,7 @@ export const api = {
     reqJson<{ teams: TeamSummary[]; series: ParsedSeries[] }>(`${BASE}/live/hydrate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data_mode: "live", live_series: liveSeries }),
+      body: JSON.stringify({ data_mode: "live", live_series: slimLiveSeries(liveSeries) ?? [] }),
     }),
 
   loadStarterLive: (preset: "cloud9-bundle" | "cloud9-tl-bo5" | "cloud9-fly-bo3" | "t1-geng-bo5" = "cloud9-bundle") =>
@@ -153,6 +167,6 @@ export const api = {
     reqJson<Record<string, unknown>>(`${BASE}/report/export`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(slimSimPayload(payload)),
     }),
 };
