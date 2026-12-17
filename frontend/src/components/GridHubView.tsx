@@ -679,7 +679,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
                       <button className="btn btn-sm" onClick={() => onLoadSeriesIntoSimulator(s)}>
                         Load Sim
                       </button>
-                      {s.is_synthetic && (
+                      {(s.is_synthetic || (s.raw_preview_lines && s.raw_preview_lines.length > 0)) && (
                         <button className="btn btn-sm" onClick={() => handlePreviewRaw(s.series_id)}>
                           <Eye size={12} />
                           Raw JSONL
@@ -698,7 +698,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
         <div className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
-              Raw JSONL Telemetry Preview — {rawPreview.seriesId}
+              Raw JSONL Telemetry Preview - {rawPreview.seriesId}
             </h3>
             <button className="btn btn-sm" onClick={() => setRawPreview(null)}>
               Close

@@ -563,4 +563,41 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText("Teamfight Engage")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Plan/i })).toBeInTheDocument();
   });
+
+  it("renders Raw JSONL preview button for LIVE series when raw_preview_lines are present", async () => {
+    const liveSeriesWithRaw: ParsedSeries = {
+      series_id: "grid-live-3000374",
+      date: "2026-04-04",
+      tournament_name: "LCS 2026",
+      patch: "26.07",
+      format: "Bo5",
+      blue_team_id: "TL",
+      blue_team_name: "Team Liquid Alienware",
+      red_team_id: "C9",
+      red_team_name: "Cloud9 Kia",
+      source_file: "events_3000374_grid.jsonl.zst",
+      data_source: "Official Cloud9 Starter Stream",
+      is_synthetic: false,
+      imported_at: "2026-04-04T20:00:00Z",
+      raw_preview_lines: ['{"occurredAt":"2026-04-04T20:00:00Z","type":"series-started-game"}'],
+      games: [],
+    };
+
+    render(
+      <GridHubView
+        dataMode="live"
+        seriesList={[liveSeriesWithRaw]}
+        onDataUpdated={vi.fn(async () => {})}
+        onLoadSeriesIntoSimulator={vi.fn()}
+      />
+    );
+
+    const rawBtn = screen.getByRole("button", { name: /Raw JSONL/i });
+    expect(rawBtn).toBeInTheDocument();
+    fireEvent.click(rawBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/Raw JSONL Telemetry Preview - grid-live-3000374/i)).toBeInTheDocument();
+      expect(screen.getByText(/series-started-game/i)).toBeInTheDocument();
+    });
+  });
 });
