@@ -75,3 +75,15 @@ Content-Type: application/json
 ### 7. Early-Game Macro Fingerprint (0-15m)
 GET http://127.0.0.1:8000/api/macro/C9?data_mode=demo
 Accept: application/json
+
+### 8. Search All 745 Official Cloud9 Starter Series (Zero API Key)
+GET http://127.0.0.1:8000/api/starter/series?q=Cloud9&limit=5
+Accept: application/json
+
+### 9. Stream 1-Click Cloud9 Starter Pro Matches into LIVE Mode
+POST http://127.0.0.1:8000/api/live/load-starter
+Content-Type: application/json
+
+{
+  "preset": "cloud9-bundle"
+}

@@ -168,6 +168,8 @@ class CompAnalysis(BaseModel):
     waveclear_score: int
     early_score: int
     scaling_score: int
+    win_condition: str = "Developing"
+    tempo_window: str = "Pending picks"
     warnings: List[str] = Field(default_factory=list)
 
 

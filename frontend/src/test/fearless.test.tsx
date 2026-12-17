@@ -500,4 +500,67 @@ describe("App Data Modes & Empty Live State", () => {
     });
     expect(simLivePayloads[0].live_series).toHaveLength(1);
   });
+
+  it("renders FLEX THREAT RADAR, HOW TO WIN PLAN, and Comp Win-Condition identity in DraftWarRoom", () => {
+    const richSim: FearlessSimulationResponse = {
+      ...MOCK_SIM,
+      blue_comp: {
+        ...MOCK_SIM.blue_comp,
+        picks_count: 2,
+        ap_count: 1,
+        ad_count: 1,
+        engage_score: 70,
+        win_condition: "Teamfight Engage",
+        tempo_window: "Balanced Curve",
+      },
+      draft_edge: {
+        blue_edge_pct: 54.2,
+        red_edge_pct: 45.8,
+        favored_side: "BLUE",
+        headline: "Blue +4.2% Draft Edge (Heuristic)",
+        rationale: "Engage + comfort lead",
+        is_heuristic: true,
+      },
+      how_to_win_insights: [
+        "Pinch APA (MID): Ban Ziggs to strip 41% comfort pool.",
+        "Flex Radar: Aurora threatens MID / TOP flex.",
+      ],
+      flex_threats: [
+        {
+          champion: "Aurora",
+          possible_roles: ["MID", "TOP"],
+          constrained_roles: ["TOP"],
+          summary: "Aurora flexes MID / TOP; TOP has <=2 comfort picks left.",
+        },
+      ],
+    };
+
+    render(
+      <DraftWarRoom
+        simResult={richSim}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        currentBans={[]}
+        currentBluePicks={[
+          { champion: "Ornn", role: "TOP", side: "BLUE" },
+          { champion: "Sejuani", role: "JGL", side: "BLUE" },
+        ]}
+        currentRedPicks={[{ champion: "Aurora", side: "RED" }]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/HOW TO WIN PLAN/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pinch APA \(MID\): Ban Ziggs/i)).toBeInTheDocument();
+    expect(screen.getByText(/FLEX THREAT RADAR:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aurora \(MID\/TOP\)/i)).toBeInTheDocument();
+    expect(screen.getByText("Teamfight Engage")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy Plan/i })).toBeInTheDocument();
+  });
 });

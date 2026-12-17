@@ -244,6 +244,11 @@ def analyze_comp(champions: List[str]) -> Dict[str, object]:
     waveclear = 0
     scaling = 0
     early = 0
+    teamfight_score = 0
+    pick_dive_score = 0
+    poke_siege_score = 0
+    split_score = 0
+    front_to_back_score = 0
 
     for ch in champions:
         meta = get_champ_meta(ch)
@@ -257,14 +262,28 @@ def analyze_comp(champions: List[str]) -> Dict[str, object]:
         traits = set(meta["traits"])
         if "Engage" in traits:
             engage += 1
+            teamfight_score += 2
+        if "Teamfight" in traits or "Zone" in traits:
+            teamfight_score += 2
         if "Frontline" in traits:
             frontline += 1
+            front_to_back_score += 1
         if "Waveclear" in traits:
             waveclear += 1
+            poke_siege_score += 1
         if "Scaling" in traits:
             scaling += 1
+            front_to_back_score += 2
+        if "Peel" in traits:
+            front_to_back_score += 2
         if "Early" in traits:
             early += 1
+        if traits & {"Pick", "Dive", "Skirmish", "Reset"}:
+            pick_dive_score += 2
+        if traits & {"Poke", "Siege"}:
+            poke_siege_score += 2
+        if traits & {"Splitpush", "Global", "SideLane"}:
+            split_score += 2
 
     warnings: List[str] = []
     n = len(champions)
@@ -279,6 +298,25 @@ def analyze_comp(champions: List[str]) -> Dict[str, object]:
     if n >= 4 and waveclear == 0:
         warnings.append("Low Waveclear — weak siege defense.")
 
+    if n < 2:
+        win_condition = "Developing"
+        tempo_window = "Pending picks"
+    else:
+        buckets = [
+            ("Teamfight Engage", teamfight_score),
+            ("Pick & Dive", pick_dive_score),
+            ("Poke & Siege", poke_siege_score),
+            ("1-3-1 Splitpush", split_score),
+            ("Scaling Front-to-Back", front_to_back_score),
+        ]
+        win_condition = max(buckets, key=lambda b: b[1])[0]
+        if early >= scaling + 2:
+            tempo_window = "Early-Mid Tempo"
+        elif scaling >= early + 2:
+            tempo_window = "Late Scaling"
+        else:
+            tempo_window = "Balanced Curve"
+
     return {
         "picks_count": n,
         "ad_count": ad,
@@ -289,5 +327,7 @@ def analyze_comp(champions: List[str]) -> Dict[str, object]:
         "waveclear_score": min(100, waveclear * 35),
         "early_score": min(100, early * 30),
         "scaling_score": min(100, scaling * 30),
+        "win_condition": win_condition,
+        "tempo_window": tempo_window,
         "warnings": warnings,
     }

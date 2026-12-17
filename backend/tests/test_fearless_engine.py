@@ -767,3 +767,11 @@ def test_starter_catalog_search_and_flex_threat_radar(monkeypatch):
     )
     assert any(ft.champion == "Aurora" and set(ft.possible_roles) == {"MID", "TOP"} for ft in flex_res.flex_threats)
     assert any("Flex Radar" in tip for tip in flex_res.how_to_win_insights)
+    assert flex_res.red_comp.picks_count == 1
+    assert flex_res.red_comp.win_condition == "Developing"
+
+    # Full teamfight engage comp identity detection
+    from app.champion_meta import analyze_comp
+
+    tf_comp = analyze_comp(["Ornn", "Sejuani", "Orianna", "Rell"])
+    assert tf_comp["win_condition"] == "Teamfight Engage"

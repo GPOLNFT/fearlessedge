@@ -136,6 +136,8 @@ export interface CompAnalysis {
   waveclear_score: number;
   early_score: number;
   scaling_score: number;
+  win_condition?: string;
+  tempo_window?: string;
   warnings: string[];
 }
 

@@ -72,6 +72,23 @@ const CompMeter: React.FC<{ label: string; comp: CompAnalysis; accent: string }>
         </div>
       ))}
     </div>
+    {comp.picks_count >= 2 && comp.win_condition && (
+      <div
+        style={{
+          marginTop: 7,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontSize: 10.5,
+          color: "var(--text-secondary)",
+          gap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <span className="conf-pill">{comp.win_condition}</span>
+        {comp.tempo_window && <span className="mono">{comp.tempo_window}</span>}
+      </div>
+    )}
     {comp.warnings.length > 0 && (
       <div style={{ marginTop: 6, fontSize: 11, color: "#fda4af" }}>
         ⚠ {comp.warnings[0]}
