@@ -5,11 +5,18 @@ import {
   Database,
   Eye,
   FileJson,
+  Search,
   ShieldCheck,
   Upload,
 } from "lucide-react";
 import { api } from "../api";
-import { DataMode, GridSeriesItem, GridStatus, ParsedSeries } from "../types";
+import {
+  DataMode,
+  GridSeriesItem,
+  GridStatus,
+  ParsedSeries,
+  StarterSeriesCatalogItem,
+} from "../types";
 
 interface GridHubViewProps {
   dataMode: DataMode;
@@ -32,6 +39,10 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState("Cloud9");
+  const [catalogItems, setCatalogItems] = useState<StarterSeriesCatalogItem[]>([]);
+  const [catalogMeta, setCatalogMeta] = useState<{ total: number; matched: number } | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
 
   const refreshGridStatus = async () => {
     try {
@@ -192,6 +203,40 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
     }
   };
 
+  const handleSearchStarterCatalog = async (qOverride?: string) => {
+    const query = qOverride !== undefined ? qOverride : catalogQuery;
+    setCatalogLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.searchStarterCatalog(query, 8);
+      setCatalogItems(res.items);
+      setCatalogMeta({ total: res.total_catalog_count, matched: res.matched_count });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to search official series catalog");
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
+
+  const handleLoadStarterFiles = async (filenames: string[], label: string) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await api.loadStarterFiles(filenames);
+      await onDataUpdated(true, res.series);
+      await refreshGridStatus();
+      const totalG = res.series.reduce((acc, s) => acc + s.games.length, 0);
+      setStatusMsg(
+        `Streamed ${res.series.length} series (${label}, ${totalG} real pro games) directly into LIVE GRID DATA.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to stream starter match");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleLoadStarterPreset = async (
     preset: "cloud9-bundle" | "t1-geng-bo5" = "cloud9-bundle"
   ) => {
@@ -251,6 +296,131 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
             <CloudDownload size={15} />
             Load T1 vs Gen.G LCK Playoffs (5 Real Games)
           </button>
+        </div>
+
+        <div
+          style={{
+            marginTop: 14,
+            paddingTop: 12,
+            borderTop: "1px solid var(--border)",
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: "var(--text-primary)" }}>
+            Pro Team Scout — Search {catalogMeta ? catalogMeta.total : 745} Official Pro Series (LCK / LEC / LCS / LTA)
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              type="text"
+              value={catalogQuery}
+              onChange={(e) => setCatalogQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleSearchStarterCatalog();
+              }}
+              placeholder="Search team or tournament (e.g. Cloud9, Gen.G, G2, FlyQuest)..."
+              style={{
+                flex: "1 1 240px",
+                background: "rgba(11, 14, 20, 0.85)",
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                padding: "7px 11px",
+                color: "var(--text-primary)",
+                fontSize: 12.5,
+              }}
+            />
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => void handleSearchStarterCatalog()}
+              disabled={catalogLoading || busy}
+            >
+              <Search size={13} />
+              {catalogLoading ? "Searching..." : "Search Archive"}
+            </button>
+            {["Cloud9", "FlyQuest", "Gen.G", "T1", "G2"].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setCatalogQuery(chip);
+                  void handleSearchStarterCatalog(chip);
+                }}
+                disabled={catalogLoading || busy}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          {catalogItems.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  fontSize: 11.5,
+                  color: "var(--text-secondary)",
+                  marginBottom: 6,
+                }}
+              >
+                <span>
+                  Showing top {catalogItems.length} of {catalogMeta?.matched ?? catalogItems.length}{" "}
+                  matching series (newest first)
+                </span>
+                {catalogItems.length >= 2 && (
+                  <button
+                    className="btn btn-sm btn-gold"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleLoadStarterFiles(
+                        catalogItems.slice(0, 3).map((x) => x.file),
+                        `${catalogQuery || "Top"} Top 3`
+                      )
+                    }
+                  >
+                    <CloudDownload size={12} />
+                    Stream Top {Math.min(3, catalogItems.length)} Matches
+                  </button>
+                )}
+              </div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {catalogItems.map((item) => (
+                  <div
+                    key={item.series_id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "7px 10px",
+                      borderRadius: 8,
+                      background: "rgba(11, 14, 20, 0.72)",
+                      border: "1px solid var(--border)",
+                      fontSize: 12,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <strong>{item.teams}</strong>{" "}
+                      <span style={{ color: "var(--text-secondary)" }}>
+                        · {item.event} ({item.stage})
+                      </span>{" "}
+                      <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                        · {item.scheduled_start.slice(0, 10)} · #{item.series_id}
+                      </span>
+                    </div>
+                    <button
+                      className="btn btn-sm btn-primary"
+                      disabled={busy}
+                      onClick={() => void handleLoadStarterFiles([item.file], item.teams)}
+                    >
+                      Stream Live
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

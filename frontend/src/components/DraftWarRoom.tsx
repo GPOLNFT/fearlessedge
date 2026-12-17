@@ -608,6 +608,28 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   ))}
                 </div>
               )}
+
+              {simResult.flex_threats && simResult.flex_threats.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: "7px 10px",
+                    borderRadius: 9,
+                    borderLeft: "3px solid var(--gold)",
+                    background: "rgba(245, 158, 11, 0.08)",
+                    fontSize: 11,
+                    color: "#fde68a",
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <strong style={{ letterSpacing: "0.04em" }}>FLEX THREAT RADAR: </strong>
+                  {simResult.flex_threats.slice(0, 2).map((ft) => (
+                    <span key={ft.champion} style={{ marginRight: 8 }}>
+                      {ft.champion} ({ft.possible_roles.join("/")})
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div

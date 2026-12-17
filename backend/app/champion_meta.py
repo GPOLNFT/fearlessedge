@@ -193,6 +193,47 @@ def get_champ_meta(name: str) -> ChampMeta:
     return {"ddragon": key, "damage": "AD", "traits": ["Flex"], "blind_safe": True}
 
 
+FLEX_ROLE_MAP: Dict[str, List[str]] = {
+    "Aurora": ["MID", "TOP"],
+    "Yone": ["MID", "TOP"],
+    "Jayce": ["TOP", "MID"],
+    "K'Sante": ["TOP", "MID"],
+    "Poppy": ["JGL", "SUP", "TOP"],
+    "Neeko": ["MID", "SUP"],
+    "Gragas": ["TOP", "JGL", "MID"],
+    "Smolder": ["MID", "BOT"],
+    "Corki": ["MID", "BOT"],
+    "Tristana": ["MID", "BOT"],
+    "Maokai": ["JGL", "SUP"],
+    "Pantheon": ["JGL", "TOP", "SUP"],
+    "Sylas": ["MID", "JGL"],
+    "Akali": ["MID", "TOP"],
+    "Galio": ["MID", "TOP", "SUP"],
+    "Seraphine": ["SUP", "BOT", "MID"],
+    "Ashe": ["BOT", "SUP"],
+    "Rumble": ["TOP", "JGL"],
+    "Sejuani": ["JGL", "TOP"],
+    "Jax": ["TOP", "JGL"],
+    "Ambessa": ["TOP", "JGL"],
+    "Camille": ["TOP", "SUP"],
+    "Twisted Fate": ["MID", "TOP"],
+    "Taliyah": ["MID", "JGL"],
+    "Brand": ["JGL", "SUP", "MID"],
+    "Zyra": ["JGL", "SUP"],
+    "Hwei": ["MID", "SUP", "BOT"],
+    "Swain": ["MID", "SUP", "TOP"],
+}
+
+
+def get_champ_flex_roles(name: str) -> List[str]:
+    if name in FLEX_ROLE_MAP:
+        return list(FLEX_ROLE_MAP[name])
+    for k, roles in FLEX_ROLE_MAP.items():
+        if k.lower() == name.strip().lower():
+            return list(roles)
+    return []
+
+
 def analyze_comp(champions: List[str]) -> Dict[str, object]:
     """Deterministic composition balance & risk analyzer (0 AI credits)."""
     ad = 0

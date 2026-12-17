@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import os
+import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -40,18 +44,23 @@ from .models import (
     MacroFingerprintResponse,
     ParsedSeries,
     ScoutingDossierResponse,
+    StarterFilesLoadRequest,
     StarterPresetRequest,
+    StarterSeriesCatalogItem,
     TeamSummary,
 )
 from .seed_sample_jsonl import seed_all_sample_jsonl
 
 STARTER_GITHUB_BASE = "https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/lol"
+STARTER_CSV_URL = f"{STARTER_GITHUB_BASE}/series.csv"
+STARTER_FILE_RE = re.compile(r"^(?:lol/)?(events_\d+_grid\.jsonl\.zst)$")
 STARTER_PRESET_MAP: Dict[str, List[str]] = {
     "cloud9-bundle": ["events_3000374_grid.jsonl.zst", "events_2754509_grid.jsonl.zst"],
     "cloud9-tl-bo5": ["events_3000374_grid.jsonl.zst"],
     "cloud9-fly-bo3": ["events_2754509_grid.jsonl.zst"],
     "t1-geng-bo5": ["events_2847265_grid.jsonl.zst"],
 }
+_STARTER_CSV_CACHE: Dict[str, object] = {"rows": [], "fetched_at": 0.0}
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
@@ -352,6 +361,95 @@ def hydrate_live_session(req: LiveMacroRequest) -> Dict[str, object]:
     }
 
 
+async def _fetch_starter_archive(client: httpx.AsyncClient, fname: str) -> ParsedSeries:
+    url = f"{STARTER_GITHUB_BASE}/{fname}"
+    try:
+        resp = await client.get(url)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to fetch official starter archive '{fname}' from GitHub: {exc}",
+        ) from exc
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
+        )
+    raw = resp.content
+    text = decode_jsonl_payload(raw)
+    return parse_grid_jsonl_lines(
+        text.splitlines(),
+        source_file=fname,
+        is_synthetic=False,
+        data_source=f"Official Cloud9 Starter GitHub ({fname})",
+    )
+
+
+@app.get("/api/starter/series")
+async def search_starter_catalog(
+    q: str = Query(default="", max_length=80),
+    limit: int = Query(default=12, ge=1, le=30),
+) -> Dict[str, object]:
+    """
+    Search all official LoL series from cloud9esports/stl-hackathon-2026-grid-starter/lol/series.csv.
+    Uses a 15-minute in-memory TTL cache and fails explicitly on upstream network errors.
+    """
+    now = time.monotonic()
+    cached_rows = _STARTER_CSV_CACHE.get("rows")
+    fetched_at = float(_STARTER_CSV_CACHE.get("fetched_at") or 0.0)
+    if not cached_rows or (now - fetched_at) > 900.0:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+            try:
+                resp = await client.get(STARTER_CSV_URL)
+            except httpx.HTTPError as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Failed to load official series catalog from GitHub: {exc}",
+                ) from exc
+            if resp.status_code != 200:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Official series catalog returned HTTP {resp.status_code}.",
+                )
+        reader = csv.DictReader(io.StringIO(resp.text))
+        parsed_rows = [
+            StarterSeriesCatalogItem(
+                series_id=str(row.get("series_id") or "").strip(),
+                event=str(row.get("event") or "").strip(),
+                stage=str(row.get("stage") or "").strip(),
+                scheduled_start=str(row.get("scheduled_start") or "").strip(),
+                teams=str(row.get("teams") or "").strip(),
+                file=str(row.get("file") or "").strip(),
+            )
+            for row in reader
+            if row.get("series_id") and row.get("file")
+        ]
+        parsed_rows.sort(key=lambda r: r.scheduled_start, reverse=True)
+        _STARTER_CSV_CACHE["rows"] = parsed_rows
+        _STARTER_CSV_CACHE["fetched_at"] = now
+        cached_rows = parsed_rows
+
+    rows_list: List[StarterSeriesCatalogItem] = cached_rows  # type: ignore[assignment]
+    needle = q.strip().lower()
+    if needle:
+        filtered = [
+            r
+            for r in rows_list
+            if needle in r.teams.lower()
+            or needle in r.event.lower()
+            or needle in r.stage.lower()
+            or needle in r.series_id.lower()
+        ]
+    else:
+        filtered = rows_list
+
+    return {
+        "total_catalog_count": len(rows_list),
+        "matched_count": len(filtered),
+        "items": [r.model_dump() for r in filtered[:limit]],
+    }
+
+
 @app.post("/api/live/load-starter")
 async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, object]:
     """
@@ -363,31 +461,39 @@ async def load_official_starter_live(req: StarterPresetRequest) -> Dict[str, obj
     if not filenames:
         raise HTTPException(status_code=400, detail=f"Unknown starter preset '{req.preset}'.")
 
-    async def _fetch_one(client: httpx.AsyncClient, fname: str) -> ParsedSeries:
-        url = f"{STARTER_GITHUB_BASE}/{fname}"
-        try:
-            resp = await client.get(url)
-        except httpx.HTTPError as exc:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Failed to fetch official starter archive '{fname}' from GitHub: {exc}",
-            ) from exc
-        if resp.status_code != 200:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
-            )
-        raw = resp.content
-        text = decode_jsonl_payload(raw)
-        return parse_grid_jsonl_lines(
-            text.splitlines(),
-            source_file=fname,
-            is_synthetic=False,
-            data_source=f"Official Cloud9 Starter GitHub ({fname})",
-        )
-
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-        parsed_list = await asyncio.gather(*(_fetch_one(client, fn) for fn in filenames))
+        parsed_list = await asyncio.gather(*(_fetch_starter_archive(client, fn) for fn in filenames))
+
+    for parsed in parsed_list:
+        LIVE_STORE.add_series(parsed)
+
+    return {
+        "loaded_count": len(parsed_list),
+        "series": [p.model_dump() for p in parsed_list],
+        "teams": [t.model_dump() for t in LIVE_STORE.list_teams()],
+    }
+
+
+@app.post("/api/live/load-starter-files")
+async def load_selected_starter_files(req: StarterFilesLoadRequest) -> Dict[str, object]:
+    """
+    Stream user-selected .jsonl.zst series directly from Cloud9's official starter repository
+    after strict filename allowlist validation (prevents SSRF / path traversal).
+    """
+    safe_files: List[str] = []
+    for raw_name in req.filenames:
+        m = STARTER_FILE_RE.match(raw_name.strip())
+        if not m:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid starter filename '{raw_name}'. Must match events_<id>_grid.jsonl.zst.",
+            )
+        fname = m.group(1)
+        if fname not in safe_files:
+            safe_files.append(fname)
+
+    async with httpx.AsyncClient(timeout=25.0, follow_redirects=True) as client:
+        parsed_list = await asyncio.gather(*(_fetch_starter_archive(client, fn) for fn in safe_files))
 
     for parsed in parsed_list:
         LIVE_STORE.add_series(parsed)

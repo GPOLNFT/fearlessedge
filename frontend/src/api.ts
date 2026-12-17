@@ -7,6 +7,7 @@ import {
   MacroFingerprintResponse,
   ParsedSeries,
   ScoutingDossierResponse,
+  StarterSeriesCatalogItem,
   TeamSummary,
 } from "./types";
 
@@ -104,6 +105,23 @@ export const api = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ preset }),
+      }
+    ),
+
+  searchStarterCatalog: (q: string = "", limit: number = 12) =>
+    reqJson<{
+      total_catalog_count: number;
+      matched_count: number;
+      items: StarterSeriesCatalogItem[];
+    }>(`${BASE}/starter/series?q=${encodeURIComponent(q)}&limit=${limit}`),
+
+  loadStarterFiles: (filenames: string[]) =>
+    reqJson<{ loaded_count: number; series: ParsedSeries[]; teams: TeamSummary[] }>(
+      `${BASE}/live/load-starter-files`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filenames }),
       }
     ),
 

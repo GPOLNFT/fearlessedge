@@ -708,3 +708,62 @@ def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
         raw_prev = client.get("/api/series/2754509/raw?data_mode=live").json()
         assert raw_prev["is_synthetic"] is False
         assert len(raw_prev["lines"]) >= 2
+
+
+def test_starter_catalog_search_and_flex_threat_radar(monkeypatch):
+    import httpx
+    from app.main import _STARTER_CSV_CACHE
+
+    _STARTER_CSV_CACHE["rows"] = []
+    _STARTER_CSV_CACHE["fetched_at"] = 0.0
+
+    csv_body = (
+        "series_id,event,stage,scheduled_start,teams,file\n"
+        "3000374,LCS - Split 3 2026,Playoffs,2026-09-27T20:00:00Z,Team Liquid Alienware vs Cloud9 Kia,lol/events_3000374_grid.jsonl.zst\n"
+        "2847265,LCK - Split 3 2025,Playoffs,2025-09-21T06:00:00Z,T1 vs Gen.G Esports,lol/events_2847265_grid.jsonl.zst\n"
+    )
+
+    class _CsvResp:
+        status_code = 200
+        text = csv_body
+
+    async def _get_csv(self, url, *args, **kwargs):
+        return _CsvResp()
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", _get_csv)
+
+    with TestClient(app) as client:
+        cat = client.get("/api/starter/series?q=Cloud9&limit=5")
+        assert cat.status_code == 200
+        cjson = cat.json()
+        assert cjson["total_catalog_count"] == 2
+        assert cjson["matched_count"] == 1
+        assert cjson["items"][0]["series_id"] == "3000374"
+
+        # Path-traversal / SSRF filenames must be rejected with 400
+        bad_file = client.post(
+            "/api/live/load-starter-files",
+            json={"filenames": ["https://evil.example/payload.zst"]},
+        )
+        assert bad_file.status_code == 400
+
+    # Flex Threat Radar detects Aurora (MID/TOP) when both roles remain open on opponent side
+    bootstrap_store()
+    flex_res = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=3,
+            my_side_current_game="BLUE",
+            current_bans=["Skarner", "Vi", "Rumble", "Rell", "Braum", "Nautilus"],
+            current_blue_picks=[DraftPick(champion="Azir", role="MID", side="BLUE")],
+            current_red_picks=[DraftPick(champion="Aurora", side="RED")],
+            active_draft_step=8,
+        ),
+    )
+    assert any(ft.champion == "Aurora" and set(ft.possible_roles) == {"MID", "TOP"} for ft in flex_res.flex_threats)
+    assert any("Flex Radar" in tip for tip in flex_res.how_to_win_insights)

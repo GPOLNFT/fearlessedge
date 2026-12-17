@@ -195,6 +195,13 @@ class DraftEdgeSummary(BaseModel):
     is_heuristic: bool = True
 
 
+class FlexThreat(BaseModel):
+    champion: str
+    possible_roles: List[Role]
+    constrained_roles: List[Role] = Field(default_factory=list)
+    summary: str
+
+
 class DraftStepAdvice(BaseModel):
     step_index: int
     phase: str
@@ -262,6 +269,19 @@ class StarterPresetRequest(BaseModel):
     preset: Literal["cloud9-bundle", "cloud9-tl-bo5", "cloud9-fly-bo3", "t1-geng-bo5"] = "cloud9-bundle"
 
 
+class StarterSeriesCatalogItem(BaseModel):
+    series_id: str
+    event: str
+    stage: str
+    scheduled_start: str
+    teams: str
+    file: str
+
+
+class StarterFilesLoadRequest(BaseModel):
+    filenames: List[str] = Field(min_length=1, max_length=4)
+
+
 class FearlessSimulationResponse(BaseModel):
     provenance: DataProvenance
     my_team_id: str
@@ -286,6 +306,7 @@ class FearlessSimulationResponse(BaseModel):
     draft_step_advice: Optional[DraftStepAdvice] = None
     draft_edge: Optional[DraftEdgeSummary] = None
     how_to_win_insights: List[str] = Field(default_factory=list)
+    flex_threats: List[FlexThreat] = Field(default_factory=list)
 
 
 class RoleCollapsePoint(BaseModel):

@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Dict, List, Literal, Optional, Set, Tuple
 
-from .champion_meta import analyze_comp, get_champ_meta
+from .champion_meta import analyze_comp, get_champ_flex_roles, get_champ_meta
 from .draft_rules import (
     COMPETITIVE_DRAFT_ORDER,
     compute_fearless_locks,
@@ -24,6 +24,7 @@ from .models import (
     DuoSynergy,
     FearlessSimulationRequest,
     FearlessSimulationResponse,
+    FlexThreat,
     HeatmapPoint,
     LanePressureStat,
     LockedChampionInfo,
@@ -577,6 +578,45 @@ def _build_step_advice(
     )
 
 
+def _compute_flex_threats(
+    opp_current_picks: List[DraftPick],
+    opp_pools: List[PlayerPoolSummary],
+    opp_filled_roles: Set[Role],
+) -> List[FlexThreat]:
+    pool_by_role = {p.role: p for p in opp_pools}
+    threats: List[FlexThreat] = []
+    for pick in opp_current_picks:
+        raw_flex = [r for r in get_champ_flex_roles(pick.champion) if r in ("TOP", "JGL", "MID", "BOT", "SUP")]
+        open_flex: List[Role] = [
+            r for r in raw_flex if r not in opp_filled_roles or r == pick.role  # type: ignore[misc]
+        ]
+        if len(open_flex) < 2:
+            continue
+        constrained = [
+            r
+            for r in open_flex
+            if r in pool_by_role and pool_by_role[r].remaining_comfort_champions <= 2
+        ]
+        roles_str = " / ".join(open_flex)
+        if constrained:
+            c_str = ", ".join(constrained)
+            summary = (
+                f"{pick.champion} flexes {roles_str}; {c_str} has "
+                f"<=2 comfort picks left if flexed elsewhere."
+            )
+        else:
+            summary = f"{pick.champion} threatens {roles_str} flex — delay counter-pick or squeeze secondary role."
+        threats.append(
+            FlexThreat(
+                champion=pick.champion,
+                possible_roles=open_flex,
+                constrained_roles=constrained,
+                summary=summary,
+            )
+        )
+    return threats
+
+
 def _compute_draft_edge_and_win_insights(
     *,
     my_side: Side,
@@ -954,8 +994,10 @@ def simulate_fearless_draft(
 
     opp_unavailable = set(opp_locked_games.keys()) | current_bans_set | current_picks_set
     my_unavailable = set(my_locked_games.keys()) | current_bans_set | current_picks_set
-    opponent_duos = _mine_team_duos(store, req.opponent_team_id, opp_unavailable)
+    opp_duos = _mine_team_duos(store, req.opponent_team_id, opp_unavailable)
+    opponent_duos = opp_duos
     my_duos = _mine_team_duos(store, req.my_team_id, my_unavailable)
+    flex_threats = _compute_flex_threats(opp_current_picks, opponent_pools, opp_filled_roles)
 
     step_advice = _build_step_advice(
         step_index=req.active_draft_step,
@@ -983,6 +1025,8 @@ def simulate_fearless_draft(
         pick_denial_recs=pick_denial_recs,
         opponent_duos=opponent_duos,
     )
+    if flex_threats:
+        how_to_win = [f"Flex Radar: {flex_threats[0].summary}", *how_to_win][:3]
 
     opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
     my_games, my_series = store.count_team_matches(req.my_team_id)
@@ -1025,6 +1069,7 @@ def simulate_fearless_draft(
         draft_step_advice=step_advice,
         draft_edge=draft_edge,
         how_to_win_insights=how_to_win,
+        flex_threats=flex_threats,
     )
 
 

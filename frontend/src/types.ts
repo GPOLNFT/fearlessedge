@@ -163,6 +163,22 @@ export interface DraftEdgeSummary {
   is_heuristic: boolean;
 }
 
+export interface FlexThreat {
+  champion: string;
+  possible_roles: Role[];
+  constrained_roles: Role[];
+  summary: string;
+}
+
+export interface StarterSeriesCatalogItem {
+  series_id: string;
+  event: string;
+  stage: string;
+  scheduled_start: string;
+  teams: string;
+  file: string;
+}
+
 export interface DraftStepAdvice {
   step_index: number;
   phase: string;
@@ -222,6 +238,7 @@ export interface FearlessSimulationResponse {
   draft_step_advice?: DraftStepAdvice | null;
   draft_edge?: DraftEdgeSummary | null;
   how_to_win_insights?: string[];
+  flex_threats?: FlexThreat[];
 }
 
 export interface RoleCollapsePoint {
