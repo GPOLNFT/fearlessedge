@@ -102,21 +102,20 @@ def _resolve_store_for_request(
     live_series: Optional[List[ParsedSeries]] = None,
 ) -> FearlessDataStore:
     """
-    Isolate every request using client-supplied live_series on a per-request store so
-    different visitors can never leak into or overwrite the global LIVE_STORE.
+    Keep LIVE mode 100% stateless per request: never read or write global LIVE_STORE on
+    multi-tenant deployments when handling request-scoped live_series payloads.
     """
     if mode != "live":
         return _get_store("demo")
-    if live_series is None:
-        return _get_store("live")
-    for s in live_series:
+    series_input = live_series or []
+    for s in series_input:
         if s.is_synthetic:
             raise HTTPException(
                 status_code=400,
                 detail="Synthetic demo series cannot be injected into LIVE mode.",
             )
     request_store = FearlessDataStore("live")
-    for item in live_series:
+    for item in series_input:
         request_store.add_series(item)
     return request_store
 
@@ -367,24 +366,38 @@ def hydrate_live_session(req: LiveMacroRequest) -> Dict[str, object]:
 
 async def _fetch_starter_archive(client: httpx.AsyncClient, fname: str) -> ParsedSeries:
     url = f"{STARTER_GITHUB_BASE}/{fname}"
+    chunks: List[bytes] = []
+    total_bytes = 0
     try:
-        resp = await client.get(url)
+        async with client.stream("GET", url) as resp:
+            if resp.status_code != 200:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
+                )
+            content_len = resp.headers.get("content-length")
+            if content_len and content_len.isdigit() and int(content_len) > MAX_COMPRESSED_STARTER_BYTES:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Starter archive '{fname}' exceeds compressed size safety limit.",
+                )
+            async for chunk in resp.aiter_bytes(chunk_size=65536):
+                total_bytes += len(chunk)
+                if total_bytes > MAX_COMPRESSED_STARTER_BYTES:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Starter archive '{fname}' exceeds compressed size safety limit.",
+                    )
+                chunks.append(chunk)
+    except HTTPException:
+        raise
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502,
             detail=f"Failed to fetch official starter archive '{fname}' from GitHub: {exc}",
         ) from exc
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Official starter archive '{fname}' returned HTTP {resp.status_code}.",
-        )
-    raw = resp.content
-    if len(raw) > MAX_COMPRESSED_STARTER_BYTES:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Starter archive '{fname}' exceeds compressed size safety limit.",
-        )
+
+    raw = b"".join(chunks)
     try:
         text = decode_jsonl_payload(raw)
         parsed = parse_grid_jsonl_lines(
@@ -563,9 +576,7 @@ async def upload_jsonl(file: UploadFile = File(...)) -> ParsedSeries:
         raise HTTPException(
             status_code=400, detail="No valid game events found in uploaded JSONL."
         )
-    # On multi-tenant serverless Vercel deployments, keep uploads strictly scoped to the caller session
-    if os.getenv("VERCEL") != "1":
-        LIVE_STORE.add_series(parsed)
+    # Fully stateless: never mutate process-global LIVE_STORE across sessions/workers
     return parsed
 
 
@@ -615,7 +626,7 @@ async def import_grid_series(req: GridImportRequest) -> ParsedSeries:
         raise HTTPException(
             status_code=422, detail="GRID series returned no parseable games."
         )
-    LIVE_STORE.add_series(parsed)
+    # Stateless return to caller session; never leak imported series into global LIVE_STORE
     return parsed
 
 

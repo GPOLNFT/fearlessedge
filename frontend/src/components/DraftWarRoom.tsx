@@ -119,7 +119,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const [timerRunning, setTimerRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(STAGE_SECONDS);
   const [expandedRecIdx, setExpandedRecIdx] = useState<number | null>(null);
-  const [copiedPlan, setCopiedPlan] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const deadlineMsRef = useRef<number | null>(null);
   const timeoutFiredStepRef = useRef<number | null>(null);
@@ -593,7 +593,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                       type="button"
                       className="btn btn-sm"
                       style={{ padding: "2px 8px", fontSize: 10.5 }}
-                      onClick={() => {
+                      onClick={async () => {
                         const txt = [
                           `FearlessEdge G${currentGameNumber} (${fearlessMode.toUpperCase()}) - ${blueTeamLabel} vs ${redTeamLabel}`,
                           simResult.draft_edge ? `Edge: ${simResult.draft_edge.headline}` : "",
@@ -601,13 +601,31 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                         ]
                           .filter(Boolean)
                           .join("\n");
-                        void navigator.clipboard?.writeText(txt);
-                        setCopiedPlan(true);
-                        window.setTimeout(() => setCopiedPlan(false), 1800);
+                        try {
+                          if (!navigator.clipboard?.writeText) {
+                            throw new Error("Clipboard API unavailable");
+                          }
+                          await navigator.clipboard.writeText(txt);
+                          setCopyStatus("copied");
+                          window.setTimeout(() => setCopyStatus("idle"), 1800);
+                        } catch {
+                          setCopyStatus("failed");
+                          window.setTimeout(() => setCopyStatus("idle"), 2400);
+                        }
                       }}
                     >
-                      {copiedPlan ? <Check size={11} color="var(--emerald)" /> : <Copy size={11} />}
-                      {copiedPlan ? "Copied" : "Copy Plan"}
+                      {copyStatus === "copied" ? (
+                        <Check size={11} color="var(--emerald)" />
+                      ) : copyStatus === "failed" ? (
+                        <AlertTriangle size={11} color="var(--danger)" />
+                      ) : (
+                        <Copy size={11} />
+                      )}
+                      {copyStatus === "copied"
+                        ? "Copied"
+                        : copyStatus === "failed"
+                        ? "Copy Blocked"
+                        : "Copy Plan"}
                     </button>
                   </div>
                   {simResult.how_to_win_insights.slice(0, 3).map((tip, idx) => (

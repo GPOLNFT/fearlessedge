@@ -10,7 +10,7 @@ A common pitfall in esports hackathon tools is wrapping every draft decision in 
 
 FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
 - **At Runtime (On Stage):** 100% deterministic Python + TypeScript solvers compute Fearless lockouts, Bayesian comfort scores, G1–G5 collapse projections, and `HOW TO WIN PLAN` tips in milliseconds with **$0 API cost**.
-- **During Build & Verification:** **Antigravity** coding/browser-verification agents implemented and end-to-end tested the stack alongside JetBrains IDE run configs (`.idea/runConfigurations/` + `backend/fearlessedge.http`), while **DeepSeek**, **ChatGPT**, and **OpenCode** served as independent adversarial code & judge-readiness reviewers (`pytest` `13/13` + `vitest` `9/9`).
+- **During Build & Verification:** **Antigravity** coding/browser-verification agents implemented and end-to-end tested the stack alongside JetBrains IDE run configs (`.idea/runConfigurations/` + `backend/fearlessedge.http`), while **DeepSeek**, **ChatGPT**, and **OpenCode** served as independent adversarial code & judge-readiness reviewers (`pytest` `14/14` + `vitest` `11/11`).
 
 ---
 
@@ -32,8 +32,8 @@ FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
 - **Result:** Judges can click **`1-Click Cloud9 Live`** right in the top bar without API keys or file uploads, verified by regression tests rejecting synthetic injection into LIVE mode.
 
 ### 4. Client/Server Rule Parity & JetBrains IDE Integration
-- **Rule Parity:** Parallel Python ([draft_rules.py](backend/app/draft_rules.py)) and TypeScript ([draftRules.ts](frontend/src/utils/draftRules.ts)) validators enforce identical Hard vs. Soft Fearless rules and the 20-step competitive turn order (`13` `pytest` tests + `9` `vitest` tests + `.github/workflows/ci.yml`).
-- **JetBrains Tooling:** Pre-configured `.idea/runConfigurations/` ([FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml)), PyCharm's `pytest` runner (`13/13` passing), and [backend/fearlessedge.http](backend/fearlessedge.http) enable 1-click backend/frontend launching, test verification, and HTTP endpoint debugging directly inside PyCharm/WebStorm.
+- **Rule Parity:** Parallel Python ([draft_rules.py](backend/app/draft_rules.py)) and TypeScript ([draftRules.ts](frontend/src/utils/draftRules.ts)) validators enforce identical Hard vs. Soft Fearless rules and the 20-step competitive turn order (`14` `pytest` tests + `11` `vitest` tests + `.github/workflows/ci.yml`).
+- **JetBrains Tooling:** Pre-configured `.idea/runConfigurations/` ([FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml)), PyCharm's `pytest` runner (`14/14` passing), and [backend/fearlessedge.http](backend/fearlessedge.http) enable 1-click backend/frontend launching, test verification, and HTTP endpoint debugging directly inside PyCharm/WebStorm.
 
 ### 5. Multi-Model Adversarial Review Loop (DeepSeek, ChatGPT & OpenCode)
 - **Before:** Self-review alone missed friction points a hackathon judge sees in the first 60 seconds: cryptic `10G` badge wording (ambiguous alongside `"8 synthetic series"`), `Dossier`/`Macro`/`Upload` tools tucked in the sidebar on first load, and LIVE mode requiring either an API key or a manual file upload unless an empty store triggered.
@@ -47,7 +47,7 @@ FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
 | Metric | Verified Result |
 |---|---|
 | Runtime AI API cost | **$0.00** (pure deterministic Python & TypeScript) |
-| Backend test suite (`pytest`) | **13 / 13 passing** |
-| Frontend test & build (`vitest` + `tsc -b && vite build`) | **9 / 9 passing**, zero TypeScript errors |
+| Backend test suite (`pytest`) | **14 / 14 passing** |
+| Frontend test & build (`vitest` + `tsc -b && vite build`) | **11 / 11 passing**, zero TypeScript errors |
 | Real official `.jsonl.zst` stress test | **6 Bo3/Bo5 series (`24` pro games)** parsed cleanly, **0** missing champions across `158` entries |
 | Judge time to test real Cloud9 pro data | **1 click** (`1-Click Cloud9 Live` in top bar — no API key or download needed) |

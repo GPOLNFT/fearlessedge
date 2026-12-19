@@ -152,6 +152,17 @@ class FearlessDataStore:
                     series_ids.add(s.series_id)
         return games, len(series_ids)
 
+    def count_head_to_head(self, team_a: str, team_b: str) -> Tuple[int, int]:
+        games = 0
+        series_ids: Set[str] = set()
+        pair = {team_a, team_b}
+        for s in self.series_by_id.values():
+            for g in s.games:
+                if {g.blue_team_id, g.red_team_id} == pair:
+                    games += 1
+                    series_ids.add(s.series_id)
+        return games, len(series_ids)
+
 
 def _confidence_from_games(games: int) -> ConfidenceLevel:
     if games >= 8:
@@ -171,6 +182,8 @@ def _build_provenance(
     observations_count: int,
     basis: str,
     note: str = "",
+    head_to_head_matches: int = 0,
+    head_to_head_series: int = 0,
 ) -> DataProvenance:
     is_demo = store.data_mode == "demo"
     if is_demo:
@@ -186,6 +199,8 @@ def _build_provenance(
         data_source=source,
         matches_count=matches_count,
         series_count=series_count,
+        head_to_head_matches=head_to_head_matches,
+        head_to_head_series=head_to_head_series,
         observations_count=observations_count,
         last_updated=store.last_updated,
         basis=basis if matches_count > 0 else "insufficient_data",  # type: ignore[arg-type]
@@ -830,8 +845,17 @@ def simulate_fearless_draft(
     my_current_picks = (
         req.current_blue_picks if req.my_side_current_game == "BLUE" else req.current_red_picks
     )
-    opp_filled_roles = {p.role for p in opp_current_picks if p.role}
-    my_filled_roles = {p.role for p in my_current_picks if p.role}
+    def _infer_filled_roles(picks: List[DraftPick]) -> Set[Role]:
+        filled: Set[Role] = {p.role for p in picks if p.role}
+        for p in picks:
+            if not p.role:
+                flex = [r for r in get_champ_flex_roles(p.champion) if r in ROLES]
+                if len(flex) == 1:
+                    filled.add(flex[0])  # type: ignore[arg-type]
+        return filled
+
+    opp_filled_roles = _infer_filled_roles(opp_current_picks)
+    my_filled_roles = _infer_filled_roles(my_current_picks)
 
     opponent_pools = _build_team_pools(
         store,
@@ -1030,6 +1054,7 @@ def simulate_fearless_draft(
 
     opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
     my_games, my_series = store.count_team_matches(req.my_team_id)
+    h2h_games, h2h_series = store.count_head_to_head(req.my_team_id, req.opponent_team_id)
     total_obs = sum(p.total_games_analyzed for p in opponent_pools) + sum(
         p.total_games_analyzed for p in my_pools
     )
@@ -1037,11 +1062,13 @@ def simulate_fearless_draft(
         store,
         matches_count=min(opp_games, my_games),
         series_count=max(opp_series, my_series),
+        head_to_head_matches=h2h_games,
+        head_to_head_series=h2h_series,
         observations_count=total_obs,
         basis="heuristic",
         note=(
-            "Comfort & Pinch scores are heuristic indices derived from observed match history, "
-            "NOT calibrated win probabilities."
+            "Comfort & Pinch scores are heuristic indices derived from observed team match history "
+            "(not just head-to-head), NOT calibrated win probabilities."
         ),
     )
 

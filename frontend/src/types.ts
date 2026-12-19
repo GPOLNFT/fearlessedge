@@ -13,6 +13,8 @@ export interface DataProvenance {
   data_source: string;
   matches_count: number;
   series_count: number;
+  head_to_head_matches?: number;
+  head_to_head_series?: number;
   observations_count: number;
   last_updated: string;
   basis: EvidenceBasis;

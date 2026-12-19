@@ -195,6 +195,12 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
       setRawPreview({ seriesId, lines: localCached.raw_preview_lines });
       return;
     }
+    if (dataMode === "live") {
+      setErrorMsg(
+        "Raw JSONL preview lines are only retained for the active browser session cache and were cleared or trimmed. Re-upload the file or click 1-Click Cloud9 Live to reload preview telemetry."
+      );
+      return;
+    }
     try {
       const res = await api.getRawSeriesPreview(seriesId, dataMode);
       setRawPreview({ seriesId: res.series_id, lines: res.lines });

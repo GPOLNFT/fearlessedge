@@ -23,13 +23,13 @@
 ---
 
 ## 30-Second Judge Quickstart (No API Key Needed)
-1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA (10 Games / 4 Series)` analyzed for the C9 vs TL matchup out of 8 seeded demo series).
+1. **Open Live Demo:** Visit https://fearlessedge.vercel.app (`DEMO / SYNTHETIC DATA (10 Games / 4 Series · 7 H2H)` — up to 10 games / 4 series per team across 8 seeded series, including 7 direct Cloud9 vs Team Liquid head-to-head games).
 2. **Switch to Real Pro Data in 1 Click:** Click **`1-Click Cloud9 Live`** in the top bar (streams real `events_3000374_grid.jsonl.zst` & `events_2754509_grid.jsonl.zst` directly from Cloud9's official starter repo with zero API keys).
 3. **Inspect All 4 Coaching Views + Raw Telemetry:**
    - **Draft Stage:** 20-step competitive pick/ban tracker, live 30s clock, `Copy Plan` button, and Heuristic Draft Edge bar.
    - **Pool Matrix:** Per-role remaining comfort counts (`TOP/JGL/MID/BOT/SUP`) and duo threats.
    - **G1–G5 Dossier:** Multi-game collapse projection matrix + **`Print / Save PDF`** & `.md` export.
-   - **Macro 0–15m & GRID Hub:** First Blood / Voidgrub vs. Dragon SVG mini-map + **`Raw JSONL`** preview showing real parsed GRID lines.
+   - **Macro 0–15m & GRID Hub:** First Blood / Voidgrub vs. Dragon SVG mini-map + **`Raw JSONL`** preview (held in browser session memory for up to 8 cached LIVE series).
 
 ---
 
@@ -40,7 +40,7 @@ flowchart LR
   Starter["Official Cloud9 Starter GitHub<br/>(.jsonl.zst, No API Key)"] -->|"1-Click HTTPS Stream or Drag & Drop"| Parser["Zstandard & GRID Parser<br/>(Quest/CS/Coord Role Inference)"]
   GridAPI["GRID Central & Series State API<br/>(Backend GRID_API_KEY Only)"] --> Parser
   Seeded["8 Seeded Synthetic Series<br/>(backend/data/*.jsonl)"] -->|"DEMO_STORE (Isolated)"| Engine
-  Parser -->|"LIVE_STORE + Session Cache"| Engine["Deterministic Fearless Engine<br/>(Hard/Soft Rules, Comfort, Macro, G1-G5 PROJ)"]
+  Parser -->|"Per-Request Store + Browser Session Cache (8 series)"| Engine["Deterministic Fearless Engine<br/>(Hard/Soft Rules, Comfort, Macro, G1-G5 PROJ)"]
   Engine --> FastAPI["FastAPI Endpoints<br/>(/simulate/fearless, /report/dossier, /macro, /live/hydrate)"]
   FastAPI --> UI["React + TypeScript Workstation<br/>(Draft Stage | Pool Matrix | G1-G5 PDF | Macro SVG | How to Use)"]
 ```
@@ -52,9 +52,9 @@ FearlessEdge is structured cleanly for JetBrains IDEs and **JetBrains Air / Juni
 - **Run & Debug Configurations (`.idea/runConfigurations/`):**
   - [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml) - Launches FastAPI (`uvicorn app.main:app --reload`) for breakpoint debugging in **PyCharm**.
   - [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml) - Runs the Vite React/TS dev server inside **WebStorm**.
-  - **PyCharm `pytest` Runner:** Configure `backend/tests` with the repo `.venv` interpreter to execute all `13` backend tests in 1 click inside PyCharm.
+  - **PyCharm `pytest` Runner:** Configure `backend/tests` with the repo `.venv` interpreter to execute all `14` backend tests in 1 click inside PyCharm.
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, draft validation rejection, Game 3-5 simulations, starter catalog search, and scouting dossiers directly inside the IDE editor without external tools.
-- **Deterministic Product + Multi-AI Build & Review ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while **Antigravity** build/browser agents + independent **DeepSeek**, **ChatGPT**, and **OpenCode** adversarial audits caught real UX/data defects (`LIVE_STORE` session isolation, `Games / Series` provenance accuracy, Season 2026 `.jsonl.zst` role inference, `1-Click Cloud9 Live`) alongside PyCharm/WebStorm run configs and `13` `pytest` + `9` `vitest` checks.
+- **Deterministic Product + Multi-AI Build & Review ([AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)):** All stage-time calculations run deterministically at `$0` runtime AI cost, while **Antigravity** build/browser agents + independent **DeepSeek**, **ChatGPT**, and **OpenCode** adversarial audits caught real UX/data defects (`LIVE_STORE` session isolation, `Games / Series · H2H` provenance accuracy, Season 2026 `.jsonl.zst` role inference, `1-Click Cloud9 Live`) alongside PyCharm/WebStorm run configs and `14` `pytest` + `11` `vitest` checks.
 
 ---
 

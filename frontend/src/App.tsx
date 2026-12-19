@@ -456,10 +456,12 @@ export const App: React.FC = () => {
     const realIncoming = incoming.filter((s) => !s.is_synthetic);
     if (realIncoming.length > 0) {
       const incomingIds = new Set(realIncoming.map((s) => s.series_id));
-      nextCache = [
+      const merged = [
         ...realIncoming,
         ...liveSeriesRef.current.filter((s) => !incomingIds.has(s.series_id)),
-      ].slice(0, MAX_CACHED_LIVE_SERIES);
+      ];
+      const evictedCount = Math.max(0, merged.length - MAX_CACHED_LIVE_SERIES);
+      nextCache = merged.slice(0, MAX_CACHED_LIVE_SERIES);
       liveSeriesRef.current = nextCache;
       setLiveSeriesCache(nextCache);
       const saved = writeCachedLiveSeries(nextCache);
@@ -467,6 +469,12 @@ export const App: React.FC = () => {
         setError(
           "Browser sessionStorage quota exceeded; loaded LIVE series remain active in memory for this tab only."
         );
+      } else if (evictedCount > 0) {
+        setError(
+          `Session cache keeps the latest ${MAX_CACHED_LIVE_SERIES} LIVE series (${evictedCount} older series trimmed).`
+        );
+      } else {
+        setError(null);
       }
     }
     if (switchToLive) {
@@ -881,8 +889,8 @@ export const App: React.FC = () => {
               data-testid="data-mode-banner"
               title={
                 dataMode === "demo"
-                  ? `Synthetic demo dataset: ${simResult?.provenance.matches_count ?? 0} matchup games across ${simResult?.provenance.series_count ?? 0} series (${seriesList.length} total in Demo store) - NOT real pro match stats.`
-                  : `Live GRID / Uploaded data: ${simResult?.provenance.matches_count ?? 0} matchup games across ${simResult?.provenance.series_count ?? 0} series (${seriesList.length} loaded in session) - zero synthetic fallback.`
+                  ? `Synthetic demo coverage: min ${simResult?.provenance.matches_count ?? 0} games / up to ${simResult?.provenance.series_count ?? 0} series per team${simResult?.provenance.head_to_head_matches ? ` (${simResult.provenance.head_to_head_matches} direct H2H games / ${simResult.provenance.head_to_head_series ?? 0} H2H series)` : ""} out of ${seriesList.length} seeded series - NOT real pro match stats.`
+                  : `Live GRID / Uploaded coverage: min ${simResult?.provenance.matches_count ?? 0} games / up to ${simResult?.provenance.series_count ?? 0} series per team${simResult?.provenance.head_to_head_matches ? ` (${simResult.provenance.head_to_head_matches} direct H2H games / ${simResult.provenance.head_to_head_series ?? 0} H2H series)` : ""} across ${seriesList.length} session series - zero synthetic fallback.`
               }
             >
               <strong>
@@ -890,7 +898,7 @@ export const App: React.FC = () => {
               </strong>
               {simResult?.provenance && (
                 <span className="mono" style={{ opacity: 0.9 }}>
-                  {` (${simResult.provenance.matches_count} Games / ${simResult.provenance.series_count} Series)`}
+                  {` (${simResult.provenance.matches_count} Games / ${simResult.provenance.series_count} Series${simResult.provenance.head_to_head_matches ? ` · ${simResult.provenance.head_to_head_matches} H2H` : ""})`}
                 </span>
               )}
             </div>

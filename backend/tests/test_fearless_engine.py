@@ -311,7 +311,7 @@ def test_api_data_mode_isolation_grid_errors_and_security(monkeypatch):
         )
         assert bad_ext.status_code == 400
 
-        # Valid JSONL upload populates LIVE_STORE only, tagged is_synthetic=False
+        # Valid JSONL upload returns ParsedSeries tagged is_synthetic=False without mutating global LIVE_STORE
         sample_jsonl = (
             '{"seriesId":"live-01","events":[{"type":"tournament-started-series","teams":[{"id":"L1","name":"LiveOne","players":[{"name":"Top1","role":"TOP"}]},{"id":"L2","name":"LiveTwo","players":[{"name":"Top2","role":"TOP"}]}]}]}\n'
             '{"seriesId":"live-01","events":[{"type":"series-started-game","gameNumber":1,"blueTeamId":"L1","redTeamId":"L2"}]}\n'
@@ -323,7 +323,10 @@ def test_api_data_mode_isolation_grid_errors_and_security(monkeypatch):
             files={"file": ("live_match.jsonl", sample_jsonl, "application/json")},
         )
         assert up.status_code == 200
-        assert up.json()["is_synthetic"] is False
+        uploaded_series = up.json()
+        assert uploaded_series["is_synthetic"] is False
+        assert client.get("/api/health").json()["live_series_loaded"] == 0
+        assert client.get("/api/series?data_mode=live").json() == []
 
         live_sim_ok = client.post(
             "/api/simulate/fearless",
@@ -333,6 +336,7 @@ def test_api_data_mode_isolation_grid_errors_and_security(monkeypatch):
                 "opponent_team_id": "L2",
                 "series_format": "Bo3",
                 "current_game_number": 2,
+                "live_series": [uploaded_series],
             },
         )
         assert live_sim_ok.status_code == 200
@@ -531,6 +535,7 @@ def test_official_starter_zst_upload_and_draft_edge():
         assert loki_stat["gold_diff_at_15"] == 600
         assert loki_stat["won"] is True
 
+        assert client.get("/api/health").json()["live_series_loaded"] == 0
         sim = client.post(
             "/api/simulate/fearless",
             json={
@@ -541,6 +546,7 @@ def test_official_starter_zst_upload_and_draft_edge():
                 "fearless_mode": "hard",
                 "current_game_number": 2,
                 "prior_games": body["games"],
+                "live_series": [body],
             },
         )
         assert sim.status_code == 200
@@ -682,15 +688,20 @@ def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
         assert bad.status_code == 422
 
         # Simulate upstream GitHub failure -> must return 502 (NEVER synthetic demo fallback)
-        async def _fail_get(self, url, *args, **kwargs):
-            raise httpx.ConnectError("simulated offline")
+        def _fail_stream(self, method, url, *args, **kwargs):
+            class _ErrCtx:
+                async def __aenter__(self_ctx):
+                    raise httpx.ConnectError("simulated offline")
+                async def __aexit__(self_ctx, exc_type, exc, tb):
+                    return False
+            return _ErrCtx()
 
-        monkeypatch.setattr(httpx.AsyncClient, "get", _fail_get)
+        monkeypatch.setattr(httpx.AsyncClient, "stream", _fail_stream)
         err_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
         assert err_resp.status_code == 502
         assert client.get("/api/series?data_mode=live").json() == []
 
-        # Simulate successful stream -> populates LIVE_STORE with is_synthetic=False & raw_preview_lines
+        # Simulate successful stream -> returns is_synthetic=False & raw_preview_lines without touching LIVE_STORE
         sample_line = json.dumps({
             "seriesId": "2754509",
             "occurredAt": "2025-02-03T00:08:00.000Z",
@@ -703,14 +714,24 @@ def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
         }).encode("utf-8")
         zst_payload = zstd.ZstdCompressor().compress(sample_line)
 
-        class _OkResp:
-            status_code = 200
-            content = zst_payload
+        def _make_stream(status_code: int, payload: bytes, headers: dict | None = None):
+            def _stream_fn(self, method, url, *args, **kwargs):
+                class _Ctx:
+                    async def __aenter__(self_ctx):
+                        class _Resp:
+                            def __init__(self_r):
+                                self_r.status_code = status_code
+                                self_r.headers = headers or {}
+                            async def aiter_bytes(self_r, chunk_size=65536):
+                                for i in range(0, len(payload), chunk_size):
+                                    yield payload[i : i + chunk_size]
+                        return _Resp()
+                    async def __aexit__(self_ctx, exc_type, exc, tb):
+                        return False
+                return _Ctx()
+            return _stream_fn
 
-        async def _ok_get(self, url, *args, **kwargs):
-            return _OkResp()
-
-        monkeypatch.setattr(httpx.AsyncClient, "get", _ok_get)
+        monkeypatch.setattr(httpx.AsyncClient, "stream", _make_stream(200, zst_payload))
         ok_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
         assert ok_resp.status_code == 200
         data = ok_resp.json()
@@ -730,29 +751,23 @@ def test_starter_preset_endpoint_errors_explicitly_and_loads_live(monkeypatch):
                 "events": [{"type": "tournament-started-series", "seriesState": {"format": "best-of-3", "teams": [{"id": "47351", "name": "Cloud9 Kia"}, {"id": "340", "name": "FlyQuest"}]}}],
             }).encode("utf-8")
         )
-
-        class _EmptyGamesResp:
-            status_code = 200
-            content = empty_zst
-
-        async def _empty_get(self, url, *args, **kwargs):
-            return _EmptyGamesResp()
-
-        monkeypatch.setattr(httpx.AsyncClient, "get", _empty_get)
+        monkeypatch.setattr(httpx.AsyncClient, "stream", _make_stream(200, empty_zst))
         empty_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
         assert empty_resp.status_code == 422
 
         # Corrupt zst archive must fail explicitly with 502 (not 500)
-        class _CorruptResp:
-            status_code = 200
-            content = b"not-valid-zstd-payload"
-
-        async def _corrupt_get(self, url, *args, **kwargs):
-            return _CorruptResp()
-
-        monkeypatch.setattr(httpx.AsyncClient, "get", _corrupt_get)
+        monkeypatch.setattr(httpx.AsyncClient, "stream", _make_stream(200, b"not-valid-zstd-payload"))
         corrupt_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
         assert corrupt_resp.status_code == 502
+
+        # Compressed size limit check before decoding
+        monkeypatch.setattr(
+            httpx.AsyncClient,
+            "stream",
+            _make_stream(200, b"x", headers={"content-length": str(30 * 1024 * 1024)}),
+        )
+        oversized_resp = client.post("/api/live/load-starter", json={"preset": "cloud9-fly-bo3"})
+        assert oversized_resp.status_code == 502
 
 
 def test_starter_catalog_search_and_flex_threat_radar(monkeypatch):
@@ -939,3 +954,44 @@ def test_session_isolation_parser_six_players_and_unknown_comp():
         )
         assert invalid_pick.status_code == 200
         assert invalid_pick.json()["valid"] is False
+
+        # 5. Demo provenance includes exact direct H2H counts alongside team coverage
+        bootstrap_store()
+        c9_tl = client.post(
+            "/api/simulate/fearless",
+            json={
+                "data_mode": "demo",
+                "my_team_id": "C9",
+                "opponent_team_id": "TL",
+                "series_format": "Bo5",
+                "fearless_mode": "hard",
+                "current_game_number": 3,
+            },
+        ).json()
+        assert c9_tl["provenance"]["matches_count"] == 10
+        assert c9_tl["provenance"]["series_count"] == 4
+        assert c9_tl["provenance"]["head_to_head_matches"] == 7
+        assert c9_tl["provenance"]["head_to_head_series"] == 2
+
+
+def test_stateless_grid_import_never_mutates_global_live_store(monkeypatch):
+    async def _fake_download(self, series_id: str):
+        return parse_grid_jsonl_lines(
+            [
+                '{"seriesId":"grid-imp-1","events":[{"type":"tournament-started-series","teams":[{"id":"T1","name":"T1"},{"id":"GEN","name":"Gen.G"}]}]}',
+                '{"seriesId":"grid-imp-1","events":[{"type":"series-started-game","gameNumber":1,"blueTeamId":"T1","redTeamId":"GEN"},{"type":"team-picked-champion","gameNumber":1,"teamId":"T1","side":"BLUE","playerName":"Faker","role":"MID","champion":"Azir"},{"type":"game-ended","gameNumber":1,"winnerTeamId":"T1","winnerSide":"BLUE","durationSec":1800}]}',
+            ],
+            source_file="grid-imp-1.jsonl",
+            is_synthetic=False,
+            data_source="GRID Live Import",
+        )
+
+    monkeypatch.setattr(GridClient, "download_and_parse_series", _fake_download)
+    with TestClient(app) as client:
+        res = client.post("/api/grid/import", json={"series_id": "grid-imp-1"})
+        assert res.status_code == 200
+        assert res.json()["series_id"] == "grid-imp-1"
+        # Global LIVE_STORE must stay empty across callers/endpoints
+        assert len(LIVE_STORE.series_by_id) == 0
+        assert client.get("/api/health").json()["live_series_loaded"] == 0
+        assert client.get("/api/series?data_mode=live").json() == []

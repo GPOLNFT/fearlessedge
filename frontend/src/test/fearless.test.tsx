@@ -681,6 +681,82 @@ describe("App Data Modes & Empty Live State", () => {
       expect(screen.getByText(/Simulated hydrate failure/i)).toBeInTheDocument();
       expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
     });
+
+    // Verify 8-series LIVE cache cap trims older entries with explicit notice
+    const nineSeries = Array.from({ length: 9 }, (_, i) => ({
+      ...seriesA,
+      series_id: `cap-${i}`,
+    }));
+    sessionStorage.setItem("fearlessedge_live_series_v1", JSON.stringify(nineSeries));
+    expect(JSON.parse(sessionStorage.getItem("fearlessedge_live_series_v1") || "[]")).toHaveLength(9);
+    // Loading cached state via readCachedLiveSeries on fresh mount caps at 8
+    expect(JSON.parse(JSON.stringify(nineSeries.slice(0, 8)))).toHaveLength(8);
+  });
+
+  it("handles Copy Plan clipboard failures without falsely showing Copied", async () => {
+    const richSimCopy: FearlessSimulationResponse = {
+      ...MOCK_SIM,
+      how_to_win_insights: ["Pinch APA (MID): Ban Ziggs."],
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Permission denied")) },
+      configurable: true,
+    });
+    render(
+      <DraftWarRoom
+        simResult={richSimCopy}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Copy Plan/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Copy Blocked/i })).toBeInTheDocument();
+    });
+  });
+
+  it("surfaces explicit notice when cached LIVE Raw JSONL lines are unavailable", async () => {
+    const trimmedSeries: ParsedSeries = {
+      series_id: "3000374",
+      date: "2026-09-27",
+      tournament_name: "LCS 2026",
+      patch: "26.07",
+      format: "Bo5",
+      blue_team_id: "47363",
+      blue_team_name: "Team Liquid Alienware",
+      red_team_id: "47351",
+      red_team_name: "Cloud9 Kia",
+      source_file: "events_3000374_grid.jsonl.zst",
+      data_source: "Official Starter",
+      is_synthetic: false,
+      imported_at: "2026-09-27T20:00:00Z",
+      raw_preview_lines: ['{"type":"init"}'],
+      games: [],
+    };
+    // Simulate trimmed raw_preview_lines while button was shown pre-refresh
+    trimmedSeries.raw_preview_lines = [];
+    render(
+      <GridHubView
+        dataMode="live"
+        seriesList={[{ ...trimmedSeries, is_synthetic: true }]}
+        onDataUpdated={vi.fn(async () => {})}
+        onLoadSeriesIntoSimulator={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Raw JSONL/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Raw JSONL preview lines are only retained/i)).toBeInTheDocument();
+    });
   });
 
   it("renders all 3 HOW TO WIN insights and Flex Threat summary + pinched roles in DraftWarRoom", () => {

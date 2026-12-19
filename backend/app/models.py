@@ -19,6 +19,8 @@ class DataProvenance(BaseModel):
     data_source: str
     matches_count: int
     series_count: int
+    head_to_head_matches: int = 0
+    head_to_head_series: int = 0
     observations_count: int = 0
     last_updated: str
     basis: EvidenceBasis
