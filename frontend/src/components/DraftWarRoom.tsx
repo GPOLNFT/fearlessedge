@@ -303,13 +303,15 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
           <div className="coach-brief-card">
             <span className="coach-brief-kicker">Fearless Cascade</span>
             <span className="coach-brief-value mono">
-              {simResult.opponent_locked_count} Enemy Locked
+              {fearlessMode === "hard"
+                ? `${simResult.total_locked_count} Series-Locked`
+                : `${simResult.opponent_locked_count} Enemy Locked`}
             </span>
             <span className="coach-brief-sub">
               {fearlessMode === "hard"
                 ? boardPicksCount > 0
                   ? `+${boardPicksCount} live picks lock next game`
-                  : `${simResult.total_locked_count} total removed from both teams`
+                  : "Removed from both teams"
                 : `Soft mode: self-picks only (${boardPicksCount} live on board)`}
             </span>
           </div>

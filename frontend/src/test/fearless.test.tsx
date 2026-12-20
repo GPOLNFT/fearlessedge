@@ -851,8 +851,8 @@ describe("App Data Modes & Empty Live State", () => {
   it("renders all 3 HOW TO WIN insights, 10-Second Coach Brief cards, and Flex Threat summary in DraftWarRoom", () => {
     const richSim: FearlessSimulationResponse = {
       ...MOCK_SIM,
-      opponent_locked_count: 14,
-      total_locked_count: 26,
+      opponent_locked_count: 30,
+      total_locked_count: 30,
       opponent_pools: [
         {
           player_name: "APA",
@@ -921,12 +921,12 @@ describe("App Data Modes & Empty Live State", () => {
       ],
     };
 
-    render(
+    const { rerender } = render(
       <DraftWarRoom
         simResult={richSim}
         mySide="BLUE"
         fearlessMode="hard"
-        currentGameNumber={3}
+        currentGameNumber={4}
         currentBans={[]}
         currentBluePicks={[
           { champion: "Ornn", role: "TOP", side: "BLUE" },
@@ -948,7 +948,7 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText(/Opening Pressure Target/i)).toBeInTheDocument();
     expect(screen.getByText(/^BAN Ziggs$/)).toBeInTheDocument();
     expect(screen.getByText(/-41% MID comfort \(5G sample\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/14 Enemy Locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/30 Series-Locked/i)).toBeInTheDocument();
     expect(screen.getByText(/\+3 live picks lock next game/i)).toBeInTheDocument();
     expect(screen.getByText(/HOW TO WIN PLAN/i)).toBeInTheDocument();
     expect(screen.getByText(/Pinch APA \(MID\): Ban Ziggs/i)).toBeInTheDocument();
@@ -958,6 +958,27 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText(/\[Pinched: TOP\]/i)).toBeInTheDocument();
     expect(screen.getByText("Teamfight Engage")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Plan/i })).toBeInTheDocument();
+
+    // Soft Fearless mode distinguishes opponent-specific locks (e.g. 15/30)
+    rerender(
+      <DraftWarRoom
+        simResult={{ ...richSim, fearless_mode: "soft", opponent_locked_count: 15, total_locked_count: 30 }}
+        mySide="BLUE"
+        fearlessMode="soft"
+        currentGameNumber={4}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/15 Enemy Locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/Soft mode: self-picks only \(0 live on board\)/i)).toBeInTheDocument();
   });
 
   it("renders Raw JSONL preview button for LIVE series when raw_preview_lines are present", async () => {
