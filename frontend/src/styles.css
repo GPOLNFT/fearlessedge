@@ -993,6 +993,57 @@ body {
   color: #fef08a;
 }
 
+.coach-brief-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.coach-brief-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.coach-brief-card.critical {
+  border-color: rgba(244, 63, 94, 0.38);
+}
+
+.coach-brief-card.warning {
+  border-color: rgba(234, 179, 8, 0.35);
+}
+
+.coach-brief-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.coach-brief-value {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coach-brief-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .disclaimer-footer {
   margin-top: auto;
   padding: 12px 4px 0;
@@ -1002,6 +1053,9 @@ body {
 }
 
 @media (max-width: 960px) {
+  .coach-brief-strip {
+    grid-template-columns: 1fr;
+  }
   .workstation,
   .workstation.sidebar-collapsed {
     grid-template-columns: 1fr;

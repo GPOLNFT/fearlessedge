@@ -929,11 +929,13 @@ def test_session_isolation_parser_six_players_and_unknown_comp():
         assert sim.status_code == 200
         assert len(LIVE_STORE.series_by_id) == 0
 
-        # Empty hydrate returns empty even if another series exists in global LIVE_STORE
+        # Empty hydrate AND GET live endpoints return empty even if global LIVE_STORE has data
         LIVE_STORE.add_series(parsed_six)
         empty_hydrate = client.post("/api/live/hydrate", json={"data_mode": "live", "live_series": []})
         assert empty_hydrate.status_code == 200
         assert empty_hydrate.json() == {"teams": [], "series": []}
+        assert client.get("/api/series?data_mode=live").json() == []
+        assert client.get("/api/teams?data_mode=live").json() == []
 
         # 4. Validate-action rejects PICK during Ban Phase 1 (step 0)
         invalid_pick = client.post(

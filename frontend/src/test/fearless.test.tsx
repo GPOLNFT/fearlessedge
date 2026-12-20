@@ -848,9 +848,47 @@ describe("App Data Modes & Empty Live State", () => {
     });
   });
 
-  it("renders all 3 HOW TO WIN insights and Flex Threat summary + pinched roles in DraftWarRoom", () => {
+  it("renders all 3 HOW TO WIN insights, 10-Second Coach Brief cards, and Flex Threat summary in DraftWarRoom", () => {
     const richSim: FearlessSimulationResponse = {
       ...MOCK_SIM,
+      opponent_locked_count: 14,
+      total_locked_count: 26,
+      opponent_pools: [
+        {
+          player_name: "APA",
+          role: "MID",
+          total_games_analyzed: 6,
+          total_unique_champions: 5,
+          remaining_champions: 3,
+          remaining_comfort_champions: 2,
+          remaining_blind_safe: 1,
+          pool_survival_pct: 40,
+          depletion_risk: "CRITICAL",
+          confidence: "MEDIUM",
+          champions: [],
+        },
+      ],
+      ban_recommendations: [
+        {
+          action: "BAN",
+          champion: "Ziggs",
+          ddragon: "Ziggs",
+          target_role: "MID",
+          target_player: "APA",
+          comfort_score: 82,
+          smoothed_win_rate: 64,
+          games_played: 5,
+          comfort_share_removed_pct: 41,
+          pinch_score: 85,
+          reason: "Targets APA MID pool.",
+          evidence_summary: "5G · 4W-1L",
+          pool_impact: "Drops comfort 3 -> 2",
+          alternatives: ["Corki"],
+          sample_size: 5,
+          confidence: "MEDIUM",
+          basis: "heuristic",
+        },
+      ],
       blue_comp: {
         ...MOCK_SIM.blue_comp,
         picks_count: 2,
@@ -904,6 +942,14 @@ describe("App Data Modes & Empty Live State", () => {
       />
     );
 
+    expect(screen.getByText(/Tightest Enemy Role/i)).toBeInTheDocument();
+    expect(screen.getByText(/MID \(APA\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 comfort left \(CRITICAL\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Opening Pressure Target/i)).toBeInTheDocument();
+    expect(screen.getByText(/^BAN Ziggs$/)).toBeInTheDocument();
+    expect(screen.getByText(/-41% MID comfort \(5G sample\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/14 Enemy Locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+3 live picks lock next game/i)).toBeInTheDocument();
     expect(screen.getByText(/HOW TO WIN PLAN/i)).toBeInTheDocument();
     expect(screen.getByText(/Pinch APA \(MID\): Ban Ziggs/i)).toBeInTheDocument();
     expect(screen.getByText(/Punish AD-Heavy Draft/i)).toBeInTheDocument();

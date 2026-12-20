@@ -196,6 +196,15 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const ringOffset = circumference * (1 - secondsLeft / STAGE_SECONDS);
   const urgentClock = secondsLeft <= 8 && timerRunning && activeStep < 20;
 
+  const oppObservedPools = simResult.opponent_pools.filter((p) => p.total_games_analyzed > 0);
+  const tightestPool = [...oppObservedPools].sort(
+    (a, b) =>
+      a.remaining_comfort_champions - b.remaining_comfort_champions ||
+      a.pool_survival_pct - b.pool_survival_pct
+  )[0];
+  const topTarget = simResult.ban_recommendations[0] ?? simResult.pick_denial_recommendations[0];
+  const boardPicksCount = currentBluePicks.length + currentRedPicks.length;
+
   return (
     <>
       {stageNotice && (
@@ -252,6 +261,57 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 Upload .zst
               </button>
             )}
+          </div>
+        </div>
+
+        {/* 10-Second Coach Brief: concise scannable overview, zero duplication with HOW TO WIN PLAN */}
+        <div className="coach-brief-strip" aria-label="10-Second Coach Brief">
+          <div
+            className={`coach-brief-card ${
+              tightestPool?.depletion_risk === "CRITICAL"
+                ? "critical"
+                : tightestPool?.depletion_risk === "WARNING"
+                ? "warning"
+                : ""
+            }`}
+          >
+            <span className="coach-brief-kicker">Tightest Enemy Role</span>
+            <span className="coach-brief-value">
+              {tightestPool
+                ? `${tightestPool.role} (${tightestPool.player_name})`
+                : "Insufficient Data"}
+            </span>
+            <span className="coach-brief-sub">
+              {tightestPool
+                ? `${tightestPool.remaining_comfort_champions} comfort left (${tightestPool.depletion_risk})`
+                : `No match history for ${simResult.opponent_team_name}`}
+            </span>
+          </div>
+
+          <div className="coach-brief-card">
+            <span className="coach-brief-kicker">Opening Pressure Target</span>
+            <span className="coach-brief-value">
+              {topTarget ? `${topTarget.action} ${topTarget.champion}` : "No Clear Target"}
+            </span>
+            <span className="coach-brief-sub">
+              {topTarget
+                ? `-${topTarget.comfort_share_removed_pct}% ${topTarget.target_role} comfort (${topTarget.sample_size}G sample)`
+                : "Gather 2+ team games to unlock pinch targets"}
+            </span>
+          </div>
+
+          <div className="coach-brief-card">
+            <span className="coach-brief-kicker">Fearless Cascade</span>
+            <span className="coach-brief-value mono">
+              {simResult.opponent_locked_count} Enemy Locked
+            </span>
+            <span className="coach-brief-sub">
+              {fearlessMode === "hard"
+                ? boardPicksCount > 0
+                  ? `+${boardPicksCount} live picks lock next game`
+                  : `${simResult.total_locked_count} total removed from both teams`
+                : `Soft mode: self-picks only (${boardPicksCount} live on board)`}
+            </span>
           </div>
         </div>
 

@@ -928,7 +928,7 @@ export const App: React.FC = () => {
 
         {error && <div className="alert-banner">{error}</div>}
         {dataMode === "live" && cacheNotice && (
-          <div className="alert-banner" role="status">
+          <div className="alert-banner warn" role="status">
             {cacheNotice}
           </div>
         )}

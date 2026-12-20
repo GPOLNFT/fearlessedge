@@ -641,7 +641,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
         <div className="panel-header">
           <h3 className="panel-title">
             <Database size={16} color="var(--c9-cyan)" />
-            Loaded Series in {dataMode === "demo" ? "DEMO / SYNTHETIC" : "LIVE"} Store (
+            {dataMode === "demo" ? "Loaded Demo Series" : "Loaded Session Series"} (
             {seriesList.length})
           </h3>
         </div>
