@@ -13,8 +13,8 @@
 ### Project Name
 `FearlessEdge`
 
-### Elevator Pitch (1 Sentence, Max 200 Chars)
-`For Cloud9 LoL coaches on a 30s clock: tracks Game 1-5 Fearless lockouts and pinpoints collapsing enemy roles from real GRID match data with zero runtime AI credits.`
+### Elevator Pitch
+`FearlessEdge helps League of Legends coaches predict how enemy champion pools collapse from Game 1 to Game 5 and make evidence-backed draft decisions before the 30-second clock runs out.`
 
 ### Built With (Tags)
 `python`, `fastapi`, `react`, `typescript`, `vite`, `pycharm`, `webstorm`, `grid`, `league-of-legends`
@@ -27,48 +27,47 @@
 ### Project Story (Copy-Paste into Devpost Description)
 
 #### Inspiration
-In Fearless Draft Games 3, 4, and 5, anywhere from 20 to 40 champions are locked out across a Bo3 or Bo5 series. On stage, a League of Legends coach only has **30 seconds** before a pick or ban times out. Looking up past picks is easy; figuring out in real time how one ban or pick squeezes an opponent's **next game** options while watching AD/AP balance and early-game Voidgrub vs. Dragon habits is almost impossible from static spreadsheets.
+In Fearless Draft series, champions picked in early games disappear for the rest of the match set. By Game 3, 4, or 5, 20 to 40 champions can be locked off the board, leaving coaches and analysts with just **30 seconds per turn** on stage. Recording past picks is easy; seeing ahead of time how a single ban or trade squeezes an enemy role in the *next* game is hard to hold in your head during live broadcast pressure.
 
-We built **FearlessEdge** to turn real GRID match telemetry into a forward-looking Fearless Draft decision room that computes in milliseconds with zero LLM latency or runtime API cost.
+We built **FearlessEdge** so professional League of Legends coaches can look forward across a Bo3 or Bo5 series, spot collapsing roles instantly, and make explainable decisions without LLM delays or runtime API costs.
 
-#### What makes FearlessEdge different (Game 1 to Game 5)
-Instead of only showing a static pick/ban board or past box scores, FearlessEdge models how a series narrows from Game 1 through Game 5:
-- **10-Second Coach Brief:** Right above the draft board, three high-contrast cards surface the opponent's tightest role (`CRITICAL` / `WARNING` comfort depth), highest-impact opening ban target, and live `Series-Locked` (Hard) vs. `Enemy Locked` (Soft) cascade count.
-- **20-Step Broadcast Draft Engine & Real 30s Clock:** Parallel Python and TypeScript rule engines enforce competitive pick/ban turn order, prevent illegal duplicate or Fearless-locked picks, and trigger a documented auto-action on timeout.
-- **Explainable Recommendations & `HOW TO WIN PLAN`:** Every pick/ban suggestion shows target player, match sample size, comfort share removed, flex threat warnings (`FLEX THREAT RADAR`), and one-click plan copy.
-- **G1-G5 Pool Collapse Forecast & PDF Dossier:** Projects remaining role depth across Games 1 to 5 with disclosed simulation assumptions and prints cleanly to PDF or Markdown.
-- **1-Click Cloud9 Live Data & 745-Series Pro Team Scout:** Judges can test immediately in clearly badged Demo mode OR click **`1-Click Cloud9 Live`** to stream real `.jsonl.zst` series directly from `cloud9esports/stl-hackathon-2026-grid-starter`, search 745 official LoL series by team (`Cloud9`, `FlyQuest`, `Gen.G`, `T1`, `G2`), or drag and drop local files with strict stateless session isolation and zero synthetic fallback.
-- **Early-Game Macro Fingerprint (0-15m):** Maps observed First Blood rates, Voidgrub vs. Dragon priority, and lane gold differences at 15 minutes, suppressing heuristic indices cleanly whenever sample size is below 3 games.
+#### What Makes FearlessEdge Different (Game 1 to Game 5 Series Foresight)
+Rather than acting as another generic pick/ban tracker or past box-score viewer, FearlessEdge focuses on how strategic options narrow across an entire series:
+- **G1-G5 Pool Collapse Forecast:** Projects remaining comfortable picks per enemy role across future games in a Bo3 or Bo5 under Hard (`Series-Locked`) or Soft (`Enemy Locked`) rules, clearly separating observed history from simulated future assumptions.
+- **10-Second Coach Brief & Explainable Recommendations:** Three summary cards at the top of Draft Stage highlight the opponent's tightest role (`CRITICAL` / `WARNING`), highest-pinch opening target, and live Fearless cascade count alongside **`FLEX THREAT RADAR`** and **`HOW TO WIN PLAN`** (one-click `Copy Plan`, plus printable PDF and Markdown dossiers).
+- **1-Click Cloud9 Live & 745-Series Pro Team Scout:** Judges can explore immediately in clearly badged **`DEMO / SYNTHETIC DATA`** mode or click **`1-Click Cloud9 Live`** to stream real `.jsonl.zst` series from `cloud9esports/stl-hackathon-2026-grid-starter` without needing any API key. Coaches can also search `745` official series records in `lol/series.csv`, stream matches on demand, or drop local `.jsonl.zst` files with strict per-session stateless isolation.
+- **Secondary Early-Game Macro View (`0-15m`):** Summarizes observed First Blood timing, Voidgrub vs. Dragon priority, and lane gold differences at 15 minutes, cleanly suppressing heuristic indices whenever sample size is under 3 games.
 
-#### How we built it
-- **Backend (PyCharm Pro + FastAPI):** Deterministic solver covering 158 champions, Zstandard streaming decompression for `.jsonl.zst` telemetry, Season 2026 Role Quest / coordinate / CS role inference, and a 14-test `pytest` suite validated with `.idea/runConfigurations/` and `backend/fearlessedge.http`.
-- **Frontend (WebStorm + React + TypeScript):** Responsive workstation built with Vite, typographic team monogram crests, DDragon champion portraits, collapsible left match controls, and a 12-test `vitest` suite.
-- **JetBrains + Multi-AI Build Loop (Bonus Story):** All runtime draft math uses `$0` AI API credits so coaches never wait on LLM calls during a 30-second clock. During engineering, we used **JetBrains PyCharm Pro**, **WebStorm**, **JetBrains Air**, and coding/browser verification agents alongside independent adversarial audits to close real edge cases (`LIVE_STORE` session isolation, Season 2026 role ordering, Hard vs. Soft cascade clarity, and stateless cache limits). Details are documented in `AI_WORKFLOW_CASE_STUDY.md`.
+#### How We Built It
+- **Backend (PyCharm Pro + FastAPI):** Deterministic Fearless rule engine (`158` champion metadata entries), Bayesian-smoothed comfort and pinch scoring, streaming Zstandard decompression for GRID `.jsonl.zst` feeds, Season 2026 Role Quest and coordinate-based role inference, and a **`14`-test `pytest` suite** verified with `.idea/runConfigurations/` and `backend/fearlessedge.http`.
+- **Frontend (WebStorm + React + TypeScript):** Workstation UI built with Vite, responsive stage draft board with a real 30-second countdown timer, Data Dragon champion portraits, typographic team monograms, and a **`12`-test `vitest` suite**.
+- **JetBrains + Multi-AI Engineering Story (Bonus Track):** All stage-time calculations run deterministically at `$0` runtime AI cost. During development, **PyCharm Pro** and **WebStorm** handled implementation, IDE run configs, debugging, and test parity, while **Antigravity** agents plus independent **DeepSeek**, **ChatGPT**, and **OpenCode** reviews audited telemetry edge cases and session isolation ([AI_WORKFLOW_CASE_STUDY.md](https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md)).
 
 #### Data & Asset Compliance
-- Official GRID `.jsonl.zst` files from `cloud9esports/stl-hackathon-2026-grid-starter` are streamed on demand from Cloud9's hackathon repository and excluded from Git redistribution.
-- Team headers use clean typographic monogram crests rather than third-party organization logos, paired with Riot Data Dragon champion art and the Riot Games non-endorsement notice in the app footer and README.
+- Real `.jsonl.zst` archives from `cloud9esports/stl-hackathon-2026-grid-starter` are streamed on demand at runtime and excluded from Git redistribution (`<= 25 MB` compressed stream limit).
+- Any optional `GRID_API_KEY` stays strictly on the backend environment and is never sent to browser clients.
+- Team cards render typographic monogram crests rather than third-party organization trademarks, paired with Riot Data Dragon champion art and the Riot Games non-endorsement notice in the app footer and README.
 
-#### Challenges we ran into
-Reconciling real GRID Season 2026 `.jsonl.zst` event feeds (where player arrays are not ordered by lane, archives decompress to 20-50 MB, and teams swap Blue/Red sides across games) while keeping every `LIVE` user session strictly isolated on stateless Vercel functions.
+#### Challenges We Ran Into
+Real Season 2026 `.jsonl.zst` feeds from GRID reorder `players[]` arrays non-positionally, decompress to 20-50 MB per match, and swap Blue/Red team sides between games. Reconciling those telemetry quirks while keeping `LIVE` user sessions strictly isolated on stateless serverless functions required systematic regression testing and multiple adversarial audits.
 
-#### Accomplishments that we're proud of
-- Native browser upload and 1-click streaming of official Cloud9 Kia / LCK / LEC / LCS `.jsonl.zst` series (`< 1 MB` compressed).
-- Sub-millisecond deterministic coaching advice across 158 champions (`0` runtime AI cost).
-- Verified `14/14` backend `pytest` tests, `12/12` frontend `vitest` tests, strict Demo/Live separation, and public CI.
+#### Accomplishments That We're Proud Of
+- Verified Zstandard parser audit across **`6` real Bo3/Bo5 series (`24` pro games)** with `0` missing champions across `158` curated entries, alongside **`2` bundled Cloud9 Kia starter series (`7` games)** accessible in 1 click.
+- Deterministic G1-G5 collapse projections, `Hard` vs. `Soft` parity between Python and TypeScript, and honest disclosure of every heuristic assumption.
+- Strict Demo vs. Live separation verified in production with `14` passing `pytest` tests, `12` passing `vitest` tests, and zero cross-session `LIVE_STORE` leakage.
 
-#### What's next for FearlessEdge
-Multi-match tournament filtering from scrim blocks and direct coach-customizable comfort weight presets for regional meta shifts.
+#### What's Next
+Tournament-block multi-series aggregation from scrim feeds and customizable coach comfort weighting for patch transitions.
 
 ---
 
 ## Pre-Submit Checklist
 - [x] **Public Live Demo:** https://fearlessedge.vercel.app
 - [x] **Public GitHub Repo + MIT License:** https://github.com/GPOLNFT/fearlessedge
-- [x] **Official GRID Starter `.jsonl.zst` Streaming & Upload:** Verified on `Cloud9 Kia vs Team Liquid Alienware` (`3000374`) and `Cloud9 Kia vs FlyQuest` (`2754509`) with zero `.zst` files committed to Git
-- [x] **CI Passing:** `.github/workflows/ci.yml` (`14` `pytest` + `12` `vitest` + `tsc -b && vite build`)
-- [x] **JetBrains IDEs Active:** Repo configured and verified in **PyCharm Pro**, **WebStorm**, and **JetBrains Air** (`.idea/runConfigurations/` + `backend/fearlessedge.http`)
-- [x] **Bonus Track Case Study Published:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
-- [ ] **JetBrains & App Screenshots in Devpost Gallery:** Attach PyCharm `pytest` pass, WebStorm run view, and live `Draft Stage` / `G1-G5 Dossier` screenshots
-- [ ] **YouTube Demo Video (< 3 min, Public/Unlisted):** Record walkthrough centered on the Game 1 to Game 5 narrowing flow with real Cloud9 `.jsonl.zst` data plus JetBrains IDE proof, then add URL to `README.md` and Devpost
-- [ ] **Submit on Devpost** before January 12, 2027 (22:00 GMT+3)
+- [x] **Official Starter `.jsonl.zst` Streaming Verified:** `Cloud9 Kia vs Team Liquid Alienware` (`3000374`) & `Cloud9 Kia vs FlyQuest` (`2754509`) cleanly parsed on demand
+- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `12/12` `vitest`, `tsc -b && vite build`)
+- [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`
+- [x] **Bonus Case Study Updated:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
+- [ ] **Devpost Screenshot Gallery:** Attach fresh captures of all 4 app screens (`docs/screenshots/`) + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`12/12 vitest`)
+- [ ] **YouTube Demo Video (< 2m30s, Public or Unlisted):** Narrate `Game 1 -> Game 5` walkthrough with [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md) using VoiceBox voice #2, upload, and paste link into `README.md` + Devpost
+- [ ] **Final Submit on Devpost** before January 12, 2027 (22:00 GMT+3)

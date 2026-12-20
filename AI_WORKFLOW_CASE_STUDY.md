@@ -1,53 +1,74 @@
 # AI-Assisted Build Workflow Case Study: FearlessEdge
+
 **Bonus Track Submission:** *Best AI-Powered Workflow Story* (Cloud9 x JetBrains: Sky's The Limit Hackathon 2026)  
-**Direct URL for Devpost:** `https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md`
+**Repository:** `https://github.com/GPOLNFT/fearlessedge`
+
+> **Core Thesis:** **AI accelerated implementation and discovery. JetBrains supported engineering and verification. Human review and deterministic tests established correctness.**
 
 ---
 
-## Core Thesis: Deterministic at Stage Time (`$0` AI Cost), AI-Accelerated During Engineering
+## Why Stage-Time Runtime Stays 100% Deterministic (`$0` AI Cost)
 
-A common pitfall in esports hackathon tools is wrapping every draft decision in an LLM API call. On stage with a **30-second pick/ban clock**, coaches cannot wait 3-6 seconds for non-deterministic API responses or risk hallucinated champion lockouts.
+During competitive League of Legends drafts, coaches work under a **30-second pick/ban clock**. Wrapping live draft logic in LLM API calls introduces 3-6 seconds of latency, ongoing API token costs, and hallucination risk around legal picks or prior-game Fearless locks.
 
-FearlessEdge separates **build-time AI leverage** from **runtime determinism**:
-- **At Runtime (On Stage):** 100% deterministic Python + TypeScript solvers compute Fearless lockouts, Bayesian comfort scores, `10-Second Coach Brief` cards, `G1-G5` collapse projections, and `HOW TO WIN PLAN` tips in milliseconds with **$0 API cost**.
-- **During Build & Verification:** **Antigravity** coding/browser-verification agents implemented and end-to-end tested the stack alongside **JetBrains PyCharm Pro**, **WebStorm**, **JetBrains Air**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`, while **DeepSeek**, **ChatGPT**, and **OpenCode** served as independent adversarial code & judge-readiness reviewers (`pytest` `14/14` + `vitest` `12/12`).
+FearlessEdge strictly separates **engineering-time AI acceleration** from **runtime deterministic execution**:
+- **At Runtime (On Stage):** Pure deterministic Python and TypeScript solvers compute Hard/Soft Fearless lockouts, Bayesian comfort scores, `10-Second Coach Brief` cards, `FLEX THREAT RADAR`, `G1-G5` pool collapse projections, and `HOW TO WIN PLAN` tips locally with `$0` AI API cost.
+- **During Engineering (In IDE & CI):** Coding agents accelerated schema discovery, full-stack edits, and adversarial testing inside a workflow anchored by **JetBrains PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`, plus `14` `pytest` and `12` `vitest` tests.
 
 ---
 
-## 5 Concrete Engineering Challenges Solved with AI-Assisted Workflows
+## JetBrains Tooling Contributions
 
-### 1. Official Cloud9 `.jsonl.zst` Telemetry Reverse-Engineering (`24` Pro Games Tested)
-- **Before:** Initial JSONL ingestion only supported uncompressed `.jsonl`/`.zip` files and simplified event names (`team-picked-champion`, `team-killed-dragon`), which failed on Cloud9's official `stl-hackathon-2026-grid-starter` `.jsonl.zst` archives.
-- **Workflow Action:** Automated schema-inspection scripts decompressed and audited real Bo3 & Bo5 archives (`2754509` Cloud9 vs FlyQuest, `3000374` Team Liquid vs Cloud9 Kia, `3000378` LYON vs Cloud9 Kia, `2964616` Cloud9 vs Shopify, `2847265` T1 vs Gen.G, `2950569` Karmine Corp vs G2) decompressing `22-40 MB` each.
-- **Result:** Added Zstandard streaming (`decode_jsonl_payload` with an `80 MB` decompression cap), elemental drakes (`slayHextechDrake`, `Infernal`, `Cloud`, `Mountain`, `Ocean`), `!` rollback skipping, `@900s` `netWorth` lane gold-diff snapshots, and expanded `champion_meta.py` to **158 champions** (`0` neutral fallbacks across all 24 real pro games).
+- **PyCharm Pro:** Primary Python environment for FastAPI backend engineering, breakpoint inspection of Zstandard parsing (`jsonl_parser.py`) and Season 2026 role resolution, and IDE-integrated execution of `FearlessEdge Tests (pytest)` (`14/14` passing).
+- **WebStorm:** Frontend TypeScript/React development for `DraftWarRoom.tsx`, `PoolMatrixView.tsx`, `ScoutingDossierView.tsx`, and `GridHubView.tsx`, Vite server orchestration (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `vitest` test debugging (`12/12` passing).
+- **Native JetBrains HTTP Client (`backend/fearlessedge.http`):** Reproducible endpoint verification directly inside the IDE covering `/api/health`, `validate-action` rule rejections, Game 3-5 simulations, `745`-entry starter catalog search, and `load-starter-files` streaming.
+- **JetBrains Air (`air 3.2.0`):** Installed and opened cleanly on the project workspace during setup. *(Transparency note: Promo Junie AI Ultimate tokens returned `Insufficient account balance` / `Out of credits`, so actual agentic coding, browser E2E checks, and audits were executed via Antigravity agents alongside PyCharm Pro, WebStorm, DeepSeek, ChatGPT, and OpenCode rather than Junie.)*
+
+---
+
+## Five Engineering Challenges Solved Through This Workflow
+
+### 1. Official Cloud9 `.jsonl.zst` Telemetry Reverse-Engineering (`6` Series / `24` Pro Games)
+- **Before:** Initial JSONL ingestion only parsed uncompressed `.jsonl` / `.zip` feeds with simplified synthetic event schemas (`team-picked-champion`, `team-killed-dragon`), failing on Cloud9's official `stl-hackathon-2026-grid-starter` `.jsonl.zst` archives.
+- **AI-Assisted Discovery:** Antigravity schema-inspection scripts decompressed and audited six real Bo3/Bo5 archives (`2754509` Cloud9 vs FlyQuest, `3000374` Team Liquid vs Cloud9 Kia, `3000378`, `2964616`, `2847265`, `2950569`), revealing Zstandard streams (`22-40 MB` uncompressed), `team-picked-character`, elemental drake types (`slayHextechDrake`, Infernal, Cloud, Mountain, Ocean), `!` rollback events, and `@900s` `netWorth` snapshots.
+- **Engineering Decision:** Reject silent dummy fallbacks on unknown fields; expand curated metadata to cover every observed champion and bound streaming decompression (`25 MB` compressed / `80 MB` uncompressed caps).
+- **Implementation:** Added Zstandard streaming (`decode_jsonl_payload`), `@15m` lane gold-diff parsing, rollback skipping, and `158` champion metadata entries in `backend/app/champion_meta.py`.
+- **Verification:** Verified `0` missing champions across `24` parsed pro games and added malformed/oversized payload assertions in `test_jsonl_parser_and_malformed_guards` and `test_official_starter_zst_upload_and_draft_edge`.
 
 ### 2. Fixing Scrambled Season 2026 Player Role Ordering
-- **Before:** Live visual verification of LCS 2026 Playoff series `3000374` (`Team Liquid Alienware vs Cloud9 Kia`) surfaced a hidden data defect: Season 2026 feeds list `players[]` in non-positional order rather than `[TOP, JGL, MID, BOT, SUP]`, causing Support (`Vulcan`) and Bot (`Tactical`) to display under wrong lanes in the G1-G5 matrix.
-- **Workflow Action:** Agent-assisted telemetry inspection revealed 2026 Role Quest inventory rewards (`Top Lane Quest Reward`, `Mid Lane Quest Reward`, `Jungle Quest Reward`, `Celestial Opposition`) plus early laning coordinates (`110s-260s`) and `unitKills` (`neutralMinion` vs `minion`).
-- **Result:** Implemented a deterministic multi-signal role resolver + series-consensus smoothing (handling 2025 Game-1 lane swaps too) backed by regression test `test_scrambled_grid_roster_role_inference_by_quest_and_position`.
+- **Before:** Inspecting LCS 2026 Playoff series `3000374` (`Team Liquid Alienware vs Cloud9 Kia`) showed Support (`Vulcan`) and Bot (`Tactical`) mapped to swapped lanes in the player pool matrix because Season 2026 feeds do not always order `players[]` arrays as `[TOP, JGL, MID, BOT, SUP]`.
+- **AI-Assisted Discovery:** Automated inspection of raw player objects surfaced Season 2026 Role Quest inventory rewards (`Top Lane Quest Reward`, `Mid Lane Quest Reward`, `Jungle Quest Reward`, `Celestial Opposition`), early lane coordinates (`110s-260s`), and `neutralMinion` vs `minion` `unitKills`.
+- **Engineering Decision:** Build a deterministic multi-signal role resolver with series-level consensus smoothing (preserving lane-swap edge cases) instead of trusting raw array indices.
+- **Implementation:** Implemented `_infer_team_roles_for_game` with `>5`-player roster `StopIteration` guards and series consensus aggregation in `backend/app/jsonl_parser.py`.
+- **Verification:** Backed by `test_scrambled_grid_roster_role_inference_by_quest_and_position` and `test_session_isolation_parser_six_players_and_unknown_comp`.
 
-### 3. Eliminating Stateless Serverless 404s & Multi-User `LIVE_STORE` Leakage
-- **Before:** End-to-end production testing on Vercel caught HTTP `404` responses across cold serverless workers, and later adversarial audits caught cross-session data leaking via shared global `LIVE_STORE`.
-- **Workflow Action:** Re-architected `LIVE` endpoints (`POST /api/live/hydrate`, `POST /api/macro/{team_id}`, `1-Click Cloud9 Live`, and `GET` routes) around strict per-request isolated stores + a bounded 8-series browser `sessionStorage` cache, removing every global state read/write in `LIVE` mode.
-- **Result:** Judges can click **`1-Click Cloud9 Live`** right in the top bar without API keys or cross-visitor spillover (`/api/health` stays `live_series_loaded: 0`), verified by dedicated isolation regression tests.
+### 3. Eliminating Serverless 404s & Multi-User `LIVE_STORE` Leakage
+- **Before:** Cold serverless Vercel workers caused HTTP `404` errors across uploaded requests, and adversarial prod probing (`GET /api/health`, empty `POST /api/live/hydrate`) proved shared global `LIVE_STORE` state leaked starter/uploaded series between concurrent visitors.
+- **AI-Assisted Discovery:** Live production curl probes and independent DeepSeek/OpenCode reviews pinpointed every shared read/write path in `_resolve_store_for_request`, `_get_store`, `load_official_starter_live`, `load_selected_starter_files`, `upload_jsonl`, and `import_grid_series`.
+- **Engineering Decision:** Enforce strict per-request stateless isolation in `LIVE` mode (`live_series` scoped solely to the caller session, capped at `8` series in browser `sessionStorage`) and never persist visitor uploads in process-global memory.
+- **Implementation:** Refactored `_get_store("live")` and `_resolve_store_for_request` to create ephemeral request stores, stripped bulky `raw_preview_lines` from outgoing API payloads (`slimSimPayload`), and isolated `cacheNotice` banners from `loadModeData` error clears.
+- **Verification:** Verified `/api/health` stays `live_series_loaded: 0` / `live_teams_loaded: 0` in production even after `1-Click Cloud9 Live`, backed by pytest isolation tests and Vitest `<App />` cache-trim + `QuotaExceededError` integration tests.
 
-### 4. Client/Server Rule Parity & JetBrains IDE Integration
-- **Rule Parity:** Parallel Python ([draft_rules.py](backend/app/draft_rules.py)) and TypeScript ([draftRules.ts](frontend/src/utils/draftRules.ts)) validators enforce identical Hard vs. Soft Fearless rules and the 20-step competitive turn order (`14` `pytest` tests + `12` `vitest` tests + `.github/workflows/ci.yml`).
-- **JetBrains Tooling:** Actively configured and executed inside **PyCharm Pro** (`.idea/runConfigurations/FearlessEdge_Backend.xml` + `pytest` runner), **WebStorm** (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), **JetBrains Air CLI** (`air 3.2.0`), and native HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)).
+### 4. Python & TypeScript Draft Rule Parity
+- **Before:** Frontend UI validation and backend simulation checks risked diverging on Hard vs. Soft Fearless lock rules, 20-step competitive draft order, and timeout edge cases.
+- **AI-Assisted Discovery:** Adversarial testing highlighted mismatched turn-order errors and transient `Hard -> Soft` mode flash while async requests were in flight.
+- **Engineering Decision:** Maintain mirrored rule engines in Python and TypeScript, drive coach banner badges from `simResult.fearless_mode` (preventing transient stale labels), and validate both `Hard` (`Series-Locked`) and `Soft` (`Enemy Locked`) states independently.
+- **Implementation:** Parallel `draft_rules.py` and `draftRules.ts` validators, mode-synced `Fearless Cascade` cards in `DraftWarRoom.tsx`, and clipboard failure error handling (`Copy Blocked`).
+- **Verification:** Verified via `14` `pytest` tests, `12` `vitest` tests, `.github/workflows/ci.yml`, and live Draft Stage toggle checks.
 
-### 5. Multi-Model Adversarial Review Loop (DeepSeek, ChatGPT & OpenCode)
-- **Before:** Self-review alone missed UX clarity and judge-readiness edge cases: ambiguous `10G` provenance labels, misleading `"Enemy Locked"` labels during `Hard` Fearless global lockouts, async mode-toggle UI flicker, and head-to-head vs. team sample coverage distinction.
-- **Workflow Action:** We ran the live repository and Vercel deployment through independent external audits across **DeepSeek**, **ChatGPT**, and **OpenCode**, feeding every confirmed finding straight back into Antigravity's fix-and-verify loop.
-- **Result:** Added explicit `Games / Series` + `H2H` provenance counts, mode-synced `Hard Series-Locked` vs. `Soft Enemy Locked` cards in **10-Second Coach Brief**, **745-Series Pro Team Scout**, `FLEX THREAT RADAR`, persistent cache eviction/quota banners, and `Raw JSONL` notices.
+### 5. Multi-Model Adversarial Review Loop (Antigravity, DeepSeek, ChatGPT & OpenCode)
+- **Before:** Early drafts suffered from ambiguous provenance badges (`10G` next to `8 series`), silent `allSeries[0]` fallback when mismatched teams lacked head-to-head series, zero-score comp mislabeling (`Teamfight Engage`), and unclear `745`-catalog vs parsed-match metrics.
+- **AI-Assisted Discovery:** Running independent reviews through **DeepSeek**, **ChatGPT**, and **OpenCode** alongside **Antigravity** browser DOM checks exposed UX friction, misleading `"30 Enemy Locked"` Hard-mode copy, and unmeasured marketing timing claims.
+- **Engineering Decision:** Treat external audit findings as prioritized engineering tickets: fix real data provenance (`matches_count` / `series_count` + `head_to_head_matches`), remove unmeasured speed claims, and center product storytelling on `Game 1 -> Game 5` series foresight.
+- **Implementation:** Shipped `10-Second Coach Brief`, explicit `H2H` provenance counts, `Loaded Session Series` labeling, clean `"Unclassified / Balanced"` fallback for unknown comps, and aligned `README.md` + `DEVPOST_SUBMISSION_GUIDE.md`.
+- **Verification:** Full local `pytest` (`14/14`), `vitest` (`12/12`), `tsc -b && vite build`, plus zero-console-error / zero-4xx Playwright verification on `https://fearlessedge.vercel.app`.
 
 ---
 
-## Verified Quantitative Outcomes
+## Engineering Philosophy: AI Accelerates, Tests Decide
 
-| Metric | Verified Result |
-|---|---|
-| Runtime AI API cost | **$0.00** (pure deterministic Python & TypeScript) |
-| Backend test suite (`pytest`) | **14 / 14 passing** |
-| Frontend test & build (`vitest` + `tsc -b && vite build`) | **12 / 12 passing**, zero TypeScript errors |
-| Real official `.jsonl.zst` stress test | **6 Bo3/Bo5 series (`24` pro games)** parsed cleanly, **0** missing champions across `158` entries |
-| Judge time to test real Cloud9 pro data | **1 click** (`1-Click Cloud9 Live` in top bar: no API key or download needed) |
+FearlessEdge demonstrates a deliberate separation between AI-assisted engineering and runtime decision-making.
+
+AI agents helped investigate complex telemetry, identify hidden data defects, review implementation choices, and accelerate development. JetBrains tools provided the engineering environment for implementation, debugging, and repeatable verification.
+
+However, AI-generated suggestions were never treated as proof of correctness. Critical changes were validated against real GRID match data, deterministic Python and TypeScript rule engines, regression tests, and production behavior. The result is a coaching system that requires no runtime LLM calls, introduces no AI inference delay during competitive draft decisions, and keeps its stage-time calculations deterministic.

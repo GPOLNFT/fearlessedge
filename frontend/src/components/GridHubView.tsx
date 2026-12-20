@@ -276,14 +276,13 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
         <div className="panel-header">
           <h3 className="panel-title">
             <CloudDownload size={16} color="var(--c9-cyan)" />
-            1-Click Real Pro Matches — Official Cloud9 Starter (Zero API Key)
+            1-Click Real Pro Matches: Official Cloud9 Starter (Zero API Key)
           </h3>
           <span className="badge-zero">Instant Judge Quickstart · Real .jsonl.zst</span>
         </div>
         <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 0 }}>
-          Experience <strong>LIVE GRID DATA</strong> in 3 seconds with zero setup or manual file
-          downloads — streams real <code>.jsonl.zst</code> match telemetry directly from{" "}
-          <code>cloud9esports/stl-hackathon-2026-grid-starter</code>.
+          Stream real <strong>LIVE GRID DATA</strong> in one click with zero API key setup or manual
+          downloads from <code>cloud9esports/stl-hackathon-2026-grid-starter</code>.
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button
@@ -312,7 +311,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: "var(--text-primary)" }}>
-            Pro Team Scout — Search {catalogMeta ? catalogMeta.total : 745} Official Pro Series (LCK / LEC / LCS / LTA)
+            Pro Team Scout: Search {catalogMeta ? catalogMeta.total : 745} Catalog Series (Stream Any Archive On Demand)
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <input

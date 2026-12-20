@@ -852,8 +852,8 @@ export const App: React.FC = () => {
             </button>
 
             <p className="hero-oneliner">
-              <strong>For Cloud9 coaches on a 30s clock:</strong> replace 5-min Excel prep with
-              3-sec Fearless lockouts &amp; ban advice.
+              <strong>For LoL coaches on a 30s clock:</strong> track Game 1-5 Fearless lockouts and
+              expose collapsing roles before time runs out.
             </p>
           </div>
 
