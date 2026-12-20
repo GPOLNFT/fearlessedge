@@ -685,12 +685,10 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
                       <button className="btn btn-sm" onClick={() => onLoadSeriesIntoSimulator(s)}>
                         Load Sim
                       </button>
-                      {(s.is_synthetic || (s.raw_preview_lines && s.raw_preview_lines.length > 0)) && (
-                        <button className="btn btn-sm" onClick={() => handlePreviewRaw(s.series_id)}>
-                          <Eye size={12} />
-                          Raw JSONL
-                        </button>
-                      )}
+                      <button className="btn btn-sm" onClick={() => handlePreviewRaw(s.series_id)}>
+                        <Eye size={12} />
+                        Raw JSONL
+                      </button>
                     </td>
                   </tr>
                 ))}

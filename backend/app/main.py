@@ -92,9 +92,12 @@ def _load_dotenv_if_present() -> None:
 
 
 def _get_store(mode: DataMode) -> FearlessDataStore:
-    if mode == "demo" and not DEMO_STORE.series_by_id:
-        bootstrap_store()
-    return LIVE_STORE if mode == "live" else DEMO_STORE
+    if mode == "demo":
+        if not DEMO_STORE.series_by_id:
+            bootstrap_store()
+        return DEMO_STORE
+    # LIVE GET endpoints also never fall back to shared process-global LIVE_STORE
+    return FearlessDataStore("live")
 
 
 def _resolve_store_for_request(

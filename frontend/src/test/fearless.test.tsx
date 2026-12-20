@@ -681,16 +681,107 @@ describe("App Data Modes & Empty Live State", () => {
       expect(screen.getByText(/Simulated hydrate failure/i)).toBeInTheDocument();
       expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
     });
+  });
 
-    // Verify 8-series LIVE cache cap trims older entries with explicit notice
-    const nineSeries = Array.from({ length: 9 }, (_, i) => ({
-      ...seriesA,
-      series_id: `cap-${i}`,
+  it("displays persistent LIVE cache trim notice across loadModeData and quota warning on QuotaExceeded", async () => {
+    const baseSeries: ParsedSeries = {
+      series_id: "cap-0",
+      date: "2026-09-27",
+      tournament_name: "LCS 2026",
+      patch: "26.07",
+      format: "Bo5",
+      blue_team_id: "47363",
+      blue_team_name: "Team Liquid Alienware",
+      red_team_id: "47351",
+      red_team_name: "Cloud9 Kia",
+      source_file: "events_3000374_grid.jsonl.zst",
+      data_source: "Official Starter",
+      is_synthetic: false,
+      imported_at: "2026-09-27T20:00:00Z",
+      raw_preview_lines: ['{"type":"init"}'],
+      games: [],
+    };
+    const eightExisting = Array.from({ length: 8 }, (_, i) => ({
+      ...baseSeries,
+      series_id: `existing-${i}`,
     }));
-    sessionStorage.setItem("fearlessedge_live_series_v1", JSON.stringify(nineSeries));
-    expect(JSON.parse(sessionStorage.getItem("fearlessedge_live_series_v1") || "[]")).toHaveLength(9);
-    // Loading cached state via readCachedLiveSeries on fresh mount caps at 8
-    expect(JSON.parse(JSON.stringify(nineSeries.slice(0, 8)))).toHaveLength(8);
+    const ninthSeries: ParsedSeries = { ...baseSeries, series_id: "3000374-new" };
+
+    sessionStorage.setItem("fearlessedge_live_series_v1", JSON.stringify(eightExisting));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/teams?data_mode=demo") || url.includes("/api/series?data_mode=demo")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/api/live/load-starter")) {
+        return new Response(JSON.stringify({ loaded_count: 1, series: [ninthSeries], teams: [] }), { status: 200 });
+      }
+      if (url.includes("/api/live/hydrate")) {
+        return new Response(
+          JSON.stringify({
+            teams: [
+              { team_id: "47363", team_name: "Team Liquid Alienware", region: "GRID Pro", games_played: 1, series_played: 1, win_rate_pct: 50, roster: {}, data_mode: "live", is_synthetic: false },
+              { team_id: "47351", team_name: "Cloud9 Kia", region: "GRID Pro", games_played: 1, series_played: 1, win_rate_pct: 50, roster: {}, data_mode: "live", is_synthetic: false },
+            ],
+            series: [ninthSeries, ...eightExisting.slice(0, 7)],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/simulate/fearless")) {
+        return new Response(
+          JSON.stringify({ ...MOCK_SIM, my_team_id: "47363", opponent_team_id: "47351" }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/report/dossier")) {
+        return new Response(
+          JSON.stringify({
+            provenance: MOCK_SIM.provenance,
+            matchup_title: "TL vs C9",
+            generated_by: "FearlessEdge",
+            series_format: "Bo5",
+            fearless_mode: "hard",
+            recommended_side: "BLUE",
+            side_rationale: "Blue",
+            executive_verdict: "Verdict",
+            assumptions_summary: [],
+            opponent_collapse_curves: [],
+            priority_ban_plan: [],
+            duo_threats: [],
+            macro_counter_bullets: [],
+            markdown_report: "# Dossier",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(<App />);
+    // Clicking 1-Click Cloud9 Live pushes a 9th series into cache, triggers loadModeData (which clears error),
+    // yet cacheNotice MUST remain visible in the DOM
+    fireEvent.click(screen.getByRole("button", { name: /1-Click Cloud9 Live/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Session cache keeps the latest 8 LIVE series \(1 older series trimmed\)\./i)
+      ).toBeInTheDocument();
+    });
+    expect(JSON.parse(sessionStorage.getItem("fearlessedge_live_series_v1") || "[]")).toHaveLength(8);
+
+    // Simulate sessionStorage quota exceeded error on subsequent upload/stream
+    const setItemSpy = vi.spyOn(Object.getPrototypeOf(sessionStorage), "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    const instSpy = vi.spyOn(sessionStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    fireEvent.click(screen.getByRole("button", { name: /1-Click Cloud9 Live/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Browser sessionStorage quota exceeded/i)).toBeInTheDocument();
+    });
+    setItemSpy.mockRestore();
+    instSpy.mockRestore();
   });
 
   it("handles Copy Plan clipboard failures without falsely showing Copied", async () => {
@@ -726,7 +817,7 @@ describe("App Data Modes & Empty Live State", () => {
   });
 
   it("surfaces explicit notice when cached LIVE Raw JSONL lines are unavailable", async () => {
-    const trimmedSeries: ParsedSeries = {
+    const trimmedLiveSeries: ParsedSeries = {
       series_id: "3000374",
       date: "2026-09-27",
       tournament_name: "LCS 2026",
@@ -740,15 +831,13 @@ describe("App Data Modes & Empty Live State", () => {
       data_source: "Official Starter",
       is_synthetic: false,
       imported_at: "2026-09-27T20:00:00Z",
-      raw_preview_lines: ['{"type":"init"}'],
+      raw_preview_lines: [],
       games: [],
     };
-    // Simulate trimmed raw_preview_lines while button was shown pre-refresh
-    trimmedSeries.raw_preview_lines = [];
     render(
       <GridHubView
         dataMode="live"
-        seriesList={[{ ...trimmedSeries, is_synthetic: true }]}
+        seriesList={[trimmedLiveSeries]}
         onDataUpdated={vi.fn(async () => {})}
         onLoadSeriesIntoSimulator={vi.fn()}
       />

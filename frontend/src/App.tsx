@@ -116,6 +116,7 @@ export const App: React.FC = () => {
   const [myMacro, setMyMacro] = useState<MacroFingerprintResponse | null>(null);
   const [oppMacro, setOppMacro] = useState<MacroFingerprintResponse | null>(null);
   const [stageNotice, setStageNotice] = useState<string | null>(null);
+  const [cacheNotice, setCacheNotice] = useState<string | null>(null);
   const [loadingStarter, setLoadingStarter] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -466,15 +467,15 @@ export const App: React.FC = () => {
       setLiveSeriesCache(nextCache);
       const saved = writeCachedLiveSeries(nextCache);
       if (!saved) {
-        setError(
+        setCacheNotice(
           "Browser sessionStorage quota exceeded; loaded LIVE series remain active in memory for this tab only."
         );
       } else if (evictedCount > 0) {
-        setError(
+        setCacheNotice(
           `Session cache keeps the latest ${MAX_CACHED_LIVE_SERIES} LIVE series (${evictedCount} older series trimmed).`
         );
       } else {
-        setError(null);
+        setCacheNotice(null);
       }
     }
     if (switchToLive) {
@@ -926,6 +927,11 @@ export const App: React.FC = () => {
         </header>
 
         {error && <div className="alert-banner">{error}</div>}
+        {dataMode === "live" && cacheNotice && (
+          <div className="alert-banner" role="status">
+            {cacheNotice}
+          </div>
+        )}
 
         {liveEmpty && activeTab !== "grid" && activeTab !== "guide" ? (
           <div className="panel" style={{ textAlign: "center", padding: "36px 24px" }}>
