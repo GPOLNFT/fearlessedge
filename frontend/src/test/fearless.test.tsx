@@ -959,10 +959,31 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText("Teamfight Engage")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Plan/i })).toBeInTheDocument();
 
-    // Soft Fearless mode distinguishes opponent-specific locks (e.g. 15/30)
+    // Hard + 0 board picks displays "Removed from both teams"
     rerender(
       <DraftWarRoom
-        simResult={{ ...richSim, fearless_mode: "soft", opponent_locked_count: 15, total_locked_count: 30 }}
+        simResult={richSim}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={4}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/30 Series-Locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/Removed from both teams/i)).toBeInTheDocument();
+
+    // Transient Hard -> Soft click before async fetch returns must NOT flash "30 Enemy Locked"
+    rerender(
+      <DraftWarRoom
+        simResult={richSim}
         mySide="BLUE"
         fearlessMode="soft"
         currentGameNumber={4}
@@ -977,8 +998,28 @@ describe("App Data Modes & Empty Live State", () => {
         onClearStage={vi.fn()}
       />
     );
+    expect(screen.getByText(/30 Series-Locked/i)).toBeInTheDocument();
+
+    // Soft Fearless mode distinguishes opponent self-picks (e.g. 15/30) and tracks opponent live board picks
+    rerender(
+      <DraftWarRoom
+        simResult={{ ...richSim, fearless_mode: "soft", opponent_locked_count: 15, total_locked_count: 30 }}
+        mySide="BLUE"
+        fearlessMode="soft"
+        currentGameNumber={4}
+        currentBans={[]}
+        currentBluePicks={[{ champion: "Ornn", role: "TOP", side: "BLUE" }]}
+        currentRedPicks={[{ champion: "Aurora", role: "MID", side: "RED" }]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
     expect(screen.getByText(/15 Enemy Locked/i)).toBeInTheDocument();
-    expect(screen.getByText(/Soft mode: self-picks only \(0 live on board\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Soft: opponent self-picks \(1 live on board\)/i)).toBeInTheDocument();
   });
 
   it("renders Raw JSONL preview button for LIVE series when raw_preview_lines are present", async () => {

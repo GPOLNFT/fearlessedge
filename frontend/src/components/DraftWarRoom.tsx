@@ -204,6 +204,9 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   )[0];
   const topTarget = simResult.ban_recommendations[0] ?? simResult.pick_denial_recommendations[0];
   const boardPicksCount = currentBluePicks.length + currentRedPicks.length;
+  const oppBoardPicksCount =
+    mySide === "BLUE" ? currentRedPicks.length : currentBluePicks.length;
+  const effectiveFearlessMode = simResult.fearless_mode ?? fearlessMode;
 
   return (
     <>
@@ -303,16 +306,16 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
           <div className="coach-brief-card">
             <span className="coach-brief-kicker">Fearless Cascade</span>
             <span className="coach-brief-value mono">
-              {fearlessMode === "hard"
+              {effectiveFearlessMode === "hard"
                 ? `${simResult.total_locked_count} Series-Locked`
                 : `${simResult.opponent_locked_count} Enemy Locked`}
             </span>
             <span className="coach-brief-sub">
-              {fearlessMode === "hard"
+              {effectiveFearlessMode === "hard"
                 ? boardPicksCount > 0
                   ? `+${boardPicksCount} live picks lock next game`
                   : "Removed from both teams"
-                : `Soft mode: self-picks only (${boardPicksCount} live on board)`}
+                : `Soft: opponent self-picks (${oppBoardPicksCount} live on board)`}
             </span>
           </div>
         </div>
