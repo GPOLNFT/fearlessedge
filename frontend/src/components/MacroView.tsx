@@ -8,14 +8,14 @@ interface MacroViewProps {
 }
 
 function fmtSec(sec: number | null | undefined): string {
-  if (sec === null || sec === undefined) return "—";
+  if (sec === null || sec === undefined) return "-";
   const m = Math.floor(sec / 60);
   const s = Math.round(sec % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 function fmtPct(val: number | null | undefined): string {
-  if (val === null || val === undefined) return "—";
+  if (val === null || val === undefined) return "-";
   return `${val}%`;
 }
 
@@ -44,7 +44,7 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
           <span>
             Insufficient sample warning: macro heuristic indices require at least 3 observed games per
             team ({myMacro.team_id}: {myMacro.games_analyzed}G, {oppMacro.team_id}:{" "}
-            {oppMacro.games_analyzed}G). Suppressed indices are displayed as "—".
+            {oppMacro.games_analyzed}G). Suppressed indices are displayed as "-".
           </span>
         </div>
       )}
@@ -99,7 +99,7 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
               <div className="kpi-box">
                 <div className="kpi-label">Aggression Index (Heuristic)</div>
                 <div className="kpi-value mono">
-                  {data.early_aggression_index !== null ? data.early_aggression_index : "—"}
+                  {data.early_aggression_index !== null ? data.early_aggression_index : "-"}
                 </div>
                 <div className="kpi-sub">
                   1st Tower {fmtSec(data.avg_first_tower_sec)} · Avg Len{" "}
@@ -160,8 +160,8 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
             <span className="conf-pill">{oppMacro.provenance.confidence_level} SAMPLE</span>
           </div>
 
-          <div className="table-wrap" style={{ marginBottom: 18 }}>
-            <table className="table">
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
+            <table className="table" style={{ fontSize: 12.5 }}>
               <thead>
                 <tr>
                   <th>Window</th>
@@ -237,7 +237,7 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
                 >
                   {lp.avg_gold_diff_15 !== null
                     ? `${lp.avg_gold_diff_15 >= 0 ? "+" : ""}${lp.avg_gold_diff_15}g@15`
-                    : "—"}
+                    : "-"}
                 </span>
               </div>
             ))}
@@ -270,7 +270,7 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
           <div className="panel-header">
             <h3 className="panel-title">
               <Compass size={16} color="var(--gold)" />
-              0–15m Spatial Tactical Map ({oppMacro.team_name})
+              0-15m Spatial Tactical Map ({oppMacro.team_name})
             </h3>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               {(["ALL", "kill", "voidgrub", "dragon", "tower"] as const).map((layer) => (
@@ -293,7 +293,7 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
               padding: 10,
             }}
           >
-            <svg viewBox="0 0 100 100" style={{ width: "100%", height: "auto", maxHeight: 350 }}>
+            <svg viewBox="0 0 100 100" style={{ width: "100%", height: "auto", maxHeight: 300 }}>
               <rect x="2" y="2" width="96" height="96" rx="4" fill="#09101c" stroke="#1e293b" strokeWidth="0.8" />
               <polyline
                 points="10,84 10,12 86,12"

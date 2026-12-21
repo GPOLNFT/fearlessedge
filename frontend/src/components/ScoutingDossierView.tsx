@@ -1,8 +1,16 @@
 import React from "react";
 import { Download, FileText, Info, Printer, ShieldAlert, TrendingDown } from "lucide-react";
-import { ScoutingDossierResponse } from "../types";
+import { Role, ScoutingDossierResponse } from "../types";
 import { ChampAvatar } from "./ChampAvatar";
 import { RoleIcon } from "./RoleIcon";
+
+const ROLE_CHART_COLORS: Record<Role, string> = {
+  TOP: "#38bdf8",
+  JGL: "#34d399",
+  MID: "#a78bfa",
+  BOT: "#f43f5e",
+  SUP: "#f59e0b",
+};
 
 interface ScoutingDossierViewProps {
   dossier: ScoutingDossierResponse | null;
@@ -99,13 +107,216 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
         <div className="panel-header">
           <h3 className="panel-title">
             <TrendingDown size={16} color="var(--gold)" />
-            Multi-Game Fearless Pool Collapse Matrix (G1 → G{dossier.series_format === "Bo3" ? 3 : 5})
+            Multi-Game Fearless Pool Collapse Matrix (G1 to G{dossier.series_format === "Bo3" ? 3 : 5})
           </h3>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <span className="badge-zero">Observed up to Current Game</span>
             <span className="proj-pill">PROJ = Simulated Assumptions</span>
           </div>
         </div>
+
+        {/* Visual G1 -> G5 Multi-Role Survival Chart (Solid = Observed, Dashed = Projected) */}
+        {(() => {
+          const chartCurves = dossier.opponent_collapse_curves.filter(
+            (c) => c.points.length > 0 && c.points.some((p) => p.risk !== "INSUFFICIENT_DATA")
+          );
+          if (chartCurves.length === 0) {
+            return (
+              <div
+                style={{
+                  padding: "10px 12px",
+                  marginBottom: 12,
+                  borderRadius: 10,
+                  background: "var(--bg-card)",
+                  border: "1px solid var(--border)",
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                No multi-game pool trajectory points available yet for collapse chart rendering.
+              </div>
+            );
+          }
+
+          const refPoints = chartCurves[0].points;
+          const nCols = refPoints.length;
+          const W = 680;
+          const H = 186;
+          const padL = 42;
+          const padR = 26;
+          const padT = 18;
+          const padB = 30;
+          const plotW = W - padL - padR;
+          const plotH = H - padT - padB;
+          const xForIdx = (i: number) =>
+            nCols <= 1 ? padL + plotW / 2 : padL + (i / (nCols - 1)) * plotW;
+          const yForPct = (pct: number) =>
+            padT + (1 - Math.max(0, Math.min(100, pct)) / 100) * plotH;
+          const firstProjIdx = refPoints.findIndex((p) => p.is_projection);
+
+          return (
+            <div
+              style={{
+                background: "#0a0e16",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 12,
+                padding: "12px 14px 10px",
+                marginBottom: 12,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginBottom: 8,
+                  fontSize: 11.5,
+                }}
+              >
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+                  {chartCurves.map((c) => (
+                    <span
+                      key={c.role}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 700 }}
+                    >
+                      <span
+                        style={{
+                          width: 10,
+                          height: 3,
+                          borderRadius: 2,
+                          background: ROLE_CHART_COLORS[c.role],
+                          display: "inline-block",
+                        }}
+                      />
+                      <span>{c.role}</span>
+                      <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>
+                        {c.player_name}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                  Solid = Observed · Dashed = Projected
+                </span>
+              </div>
+
+              <svg
+                viewBox={`0 0 ${W} ${H}`}
+                role="img"
+                aria-label="Game 1 to Game 5 Pool Survival Curve"
+                style={{ width: "100%", height: "auto", maxHeight: 200, display: "block" }}
+              >
+                {[0, 50, 100].map((pct) => {
+                  const y = yForPct(pct);
+                  return (
+                    <g key={pct}>
+                      <line
+                        x1={padL}
+                        y1={y}
+                        x2={W - padR}
+                        y2={y}
+                        stroke="rgba(255,255,255,0.08)"
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={padL - 8}
+                        y={y + 3.5}
+                        textAnchor="end"
+                        fill="#93a1b5"
+                        fontSize="10"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {pct}%
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {firstProjIdx > 0 && (
+                  <line
+                    x1={(xForIdx(firstProjIdx - 1) + xForIdx(firstProjIdx)) / 2}
+                    y1={padT}
+                    x2={(xForIdx(firstProjIdx - 1) + xForIdx(firstProjIdx)) / 2}
+                    y2={H - padB}
+                    stroke="rgba(234, 179, 8, 0.35)"
+                    strokeWidth={1.2}
+                    strokeDasharray="3 3"
+                  />
+                )}
+
+                {refPoints.map((pt, idx) => (
+                  <text
+                    key={pt.game_number}
+                    x={xForIdx(idx)}
+                    y={H - 10}
+                    textAnchor="middle"
+                    fill={pt.is_projection ? "#fde047" : "#cbd5e1"}
+                    fontSize="10.5"
+                    fontWeight="700"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {`G${pt.game_number}${pt.is_projection ? " PROJ" : ""}`}
+                  </text>
+                ))}
+
+                {chartCurves.map((curve) => {
+                  const color = ROLE_CHART_COLORS[curve.role];
+                  return (
+                    <g key={curve.role}>
+                      {curve.points.slice(0, -1).map((pt, idx) => {
+                        const next = curve.points[idx + 1];
+                        const isProjSeg = pt.is_projection || next.is_projection;
+                        return (
+                          <line
+                            key={`${curve.role}-seg-${idx}`}
+                            x1={xForIdx(idx)}
+                            y1={yForPct(pt.survival_pct)}
+                            x2={xForIdx(idx + 1)}
+                            y2={yForPct(next.survival_pct)}
+                            stroke={color}
+                            strokeWidth={2.4}
+                            strokeDasharray={isProjSeg ? "5 4" : undefined}
+                            strokeOpacity={isProjSeg ? 0.85 : 0.96}
+                          />
+                        );
+                      })}
+                      {curve.points.map((pt, idx) => {
+                        const cx = xForIdx(idx);
+                        const cy = yForPct(pt.survival_pct);
+                        const alertColor =
+                          pt.risk === "CRITICAL"
+                            ? "#f43f5e"
+                            : pt.risk === "WARNING"
+                              ? "#eab308"
+                              : null;
+                        return (
+                          <g key={`${curve.role}-pt-${pt.game_number}`}>
+                            {alertColor && (
+                              <circle
+                                cx={cx}
+                                cy={cy}
+                                r={6.5}
+                                fill="none"
+                                stroke={alertColor}
+                                strokeWidth={1.3}
+                                strokeOpacity={0.75}
+                              />
+                            )}
+                            <circle cx={cx} cy={cy} r={3.6} fill={color} stroke="#0a0e16" strokeWidth={1.2}>
+                              <title>{`${curve.role} (${curve.player_name}) G${pt.game_number}: ${pt.remaining_comfort} comfort (${pt.survival_pct}%) [${pt.risk}]`}</title>
+                            </circle>
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          );
+        })()}
 
         <div
           style={{
@@ -215,7 +426,7 @@ export const ScoutingDossierView: React.FC<ScoutingDossierViewProps> = ({ dossie
 
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">0–15m Early-Game Macro Blueprint</h3>
+            <h3 className="panel-title">0-15m Early-Game Macro Blueprint</h3>
           </div>
           <ul style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65, fontSize: 13 }}>
             {dossier.macro_counter_bullets.map((bullet, idx) => (

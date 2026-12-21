@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { DraftWarRoom } from "../components/DraftWarRoom";
 import { GridHubView } from "../components/GridHubView";
-import { FearlessSimulationResponse, ParsedSeries } from "../types";
+import { PoolMatrixView } from "../components/PoolMatrixView";
+import { ScoutingDossierView } from "../components/ScoutingDossierView";
+import { FearlessSimulationResponse, ParsedSeries, ScoutingDossierResponse } from "../types";
 import { validateNextDraftAction } from "../utils/draftRules";
 
 const MOCK_SIM: FearlessSimulationResponse = {
@@ -1057,5 +1059,102 @@ describe("App Data Modes & Empty Live State", () => {
       expect(screen.getByText(/Raw JSONL Telemetry Preview - grid-live-3000374/i)).toBeInTheDocument();
       expect(screen.getByText(/series-started-game/i)).toBeInTheDocument();
     });
+  });
+
+  it("renders G1-G5 Pool Survival Curve SVG with observed/projected segments and handles empty curve gracefully", () => {
+    const baseDossier: ScoutingDossierResponse = {
+      provenance: MOCK_SIM.provenance,
+      matchup_title: "Team Liquid Alienware vs Cloud9 Kia - Game 4 Dossier",
+      generated_by: "FearlessEdge",
+      series_format: "Bo5",
+      fearless_mode: "hard",
+      recommended_side: "BLUE",
+      side_rationale: "Blue advantage",
+      executive_verdict: "Target BOT",
+      assumptions_summary: ["Assumption 1"],
+      opponent_collapse_curves: [],
+      priority_ban_plan: [],
+      duo_threats: [],
+      macro_counter_bullets: [],
+      markdown_report: "# Dossier",
+    };
+
+    const { rerender } = render(<ScoutingDossierView dossier={baseDossier} />);
+    expect(screen.getByText(/No multi-game pool trajectory points available yet/i)).toBeInTheDocument();
+
+    const populatedDossier: ScoutingDossierResponse = {
+      ...baseDossier,
+      opponent_collapse_curves: [
+        {
+          role: "TOP",
+          player_name: "Thanatos",
+          baseline_comfort: 4,
+          baseline_total: 7,
+          historical_evidence_games: 7,
+          points: [
+            { game_number: 1, is_projection: false, remaining_comfort: 3, remaining_total: 6, survival_pct: 75, assumed_picks: [], risk: "HEALTHY" },
+            { game_number: 2, is_projection: false, remaining_comfort: 2, remaining_total: 5, survival_pct: 50, assumed_picks: [], risk: "WARNING" },
+            { game_number: 3, is_projection: true, remaining_comfort: 1, remaining_total: 4, survival_pct: 25, assumed_picks: ["Olaf"], risk: "CRITICAL" },
+          ],
+        },
+      ],
+    };
+
+    rerender(<ScoutingDossierView dossier={populatedDossier} />);
+    expect(screen.getByRole("img", { name: /Game 1 to Game 5 Pool Survival Curve/i })).toBeInTheDocument();
+    expect(screen.getByText(/Solid = Observed/i)).toBeInTheDocument();
+  });
+
+  it("renders PoolMatrixView role survival bar cleanly", () => {
+    const poolSim: FearlessSimulationResponse = {
+      ...MOCK_SIM,
+      opponent_pools: [
+        {
+          player_name: "Thanatos",
+          role: "TOP",
+          total_games_analyzed: 7,
+          total_unique_champions: 7,
+          remaining_champions: 2,
+          remaining_comfort_champions: 0,
+          remaining_blind_safe: 0,
+          pool_survival_pct: 28.6,
+          depletion_risk: "CRITICAL",
+          confidence: "MEDIUM",
+          champions: [
+            {
+              champion: "Varus",
+              ddragon: "Varus",
+              damage_type: "MIXED",
+              traits: ["Poke"],
+              blind_safe: true,
+              games: 1,
+              wins: 1,
+              raw_win_rate: 100,
+              smoothed_win_rate: 60.4,
+              avg_kda: 3,
+              avg_gold_diff_15: 200,
+              comfort_score: 60.4,
+              last_played_date: "2026-09-27",
+              is_locked: true,
+              locked_in_game: 3,
+              locked_by_side: "RED",
+              is_current_banned: false,
+              is_current_picked: false,
+              status: "LOCKED_FEARLESS",
+            },
+          ],
+        },
+      ],
+    };
+    render(
+      <PoolMatrixView
+        simResult={poolSim}
+        myTeamId="47363"
+        activeStep={0}
+        onExecuteStageAction={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/CRITICAL \(28\.6%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/LOCKED G3/i)).toBeInTheDocument();
   });
 });

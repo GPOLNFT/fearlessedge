@@ -34,8 +34,8 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 
 ## 30-Second Judge Quickstart (No API Key Needed)
 
-1. **Open Live Demo:** Visit https://fearlessedge.vercel.app. The app opens in clearly labeled **`DEMO / SYNTHETIC DATA (10 Games / 4 Series · 7 H2H)`** mode (`8` seeded synthetic series total; up to `10` team games / `4` team series analyzed for C9 vs TL, including `7` direct head-to-head games).
-2. **Stream Real Cloud9 Match Telemetry in 1 Click:** Click **`1-Click Cloud9 Live`** in the top bar. This streams `2` official `.jsonl.zst` series (`3000374` Team Liquid Alienware vs Cloud9 Kia and `2754509` Cloud9 Kia vs FlyQuest, `7` real games total) on demand from `cloud9esports/stl-hackathon-2026-grid-starter` with zero API keys and zero cross-session server leakage (`/api/health` stays `live_series_loaded: 0`).
+1. **Open Live Demo:** Visit https://fearlessedge.vercel.app. The app opens in **`DEMO / SYNTHETIC DATA (10 Games / 4 Series · 7 H2H)`** mode (`8` seeded synthetic series totaling `30` synthetic games; for C9 vs TL, up to `10` team games / `4` team series are covered, including `7` direct head-to-head games).
+2. **Stream Real Cloud9 Match Telemetry in 1 Click:** Click **`1-Click Cloud9 Live`** in the top bar. This streams `2` official `.jsonl.zst` series on demand from `cloud9esports/stl-hackathon-2026-grid-starter` (`3000374` 4-game Bo5 Team Liquid Alienware vs Cloud9 Kia + `2754509` 3-game Bo3 Cloud9 Kia vs FlyQuest = `7` total games cached in session; when viewing TL vs C9, the header badge reports `4 Games / 2 Series · 4 H2H`) with zero API keys and zero server-side cross-session leakage (`/api/health` stays `live_series_loaded: 0`).
 3. **Walk Through All 4 Application Views:**
    - **Draft Stage (`DraftWarRoom.tsx`):** `10-Second Coach Brief` cards, 20-step pick/ban stage, live 30s clock, `HOW TO WIN PLAN` with **`Copy Plan`**, `FLEX THREAT RADAR`, and Heuristic Draft Edge bar.
    - **Pool Matrix (`PoolMatrixView.tsx`):** Role-by-role (`TOP/JGL/MID/BOT/SUP`) remaining comfort counts, sample sizes, and duo threat pairs.
@@ -50,12 +50,13 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 
 ---
 
-## Verified Data Scope (Catalog vs. Stress Test vs. Bundled Live)
+## Verified Data Scope (Catalog vs. Audit vs. Live Bundle)
 
-To keep evaluation metrics exact and transparent:
-- **Catalog Search (`lol/series.csv`):** Searches **`745`** official LoL series records on demand via `GET /api/starter/series` and streams any selected archive (`<= 25 MB` compressed cap) into the caller's browser session.
-- **Parser Stress Test Audit:** Verified locally against **`6`** real Bo3/Bo5 `.jsonl.zst` series (**`24`** pro games total) across LCS, LTA, LCK, and LEC feeds with `0` missing champions across `158` entries in `champion_meta.py`.
-- **1-Click Cloud9 Live Bundle:** Pre-configures **`2`** Cloud9 Kia starter series (**`7`** real games) for instant zero-key live evaluation.
+To keep every metric exact and transparent:
+- **Seeded Synthetic Demo Dataset (`backend/data/*.jsonl`):** **`8`** synthetic series totaling **`30`** synthetic games (`5+3+4+3+3+4+5+3`), strictly isolated inside `DEMO_STORE`.
+- **Official Catalog Search (`lol/series.csv`):** Searches **`745`** official LoL series records on demand via `GET /api/starter/series` and streams any selected archive (`<= 25 MB` compressed cap) into the caller's browser session.
+- **Real GRID Parser Stress Test Audit:** Verified locally against **`6`** real Bo3/Bo5 `.jsonl.zst` series (**`24`** pro games total) across LCS, LTA, LCK, and LEC feeds with `0` missing champions across `158` entries in `champion_meta.py`.
+- **1-Click Cloud9 Live Bundle:** Streams **`2`** Cloud9 Kia starter series (`4` games vs Team Liquid Alienware + `3` games vs FlyQuest = **`7`** total real games in session; **`4` Games / `2` Series · `4` H2H** shown for the TL vs C9 matchup).
 
 ---
 
@@ -77,9 +78,9 @@ flowchart LR
 
 FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfigurations/`:
 - **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`14`** `pytest` cases.
-- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and `12` `vitest` UI tests.
+- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and `14` `vitest` UI tests.
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
-- **JetBrains Air (`air 3.2.0`):** Installed and configured locally as part of workspace tooling. *(Note: Promotional Junie AI account credits hit `Insufficient account balance`, so runtime coding and verification relied strictly on Antigravity agents, multi-model audits, PyCharm Pro, WebStorm, and automated CI rather than unverified Junie runs.)*
+- **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace; since the local Air CLI session is signed out, live Junie token allowances could not be verified and our build/test pipeline does not depend on Junie. All coding and verification ran deterministically via Antigravity agents, multi-model audits, PyCharm Pro, WebStorm, and GitHub Actions CI.
 
 ---
 
@@ -106,7 +107,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 Open `http://127.0.0.1:8000`. API docs are also live at `/docs` and `/openapi.json`.  
 Run all checks:
 - Backend: `cd backend && pytest -v` (`14 passed`)
-- Frontend: `cd frontend && npm test && npm run build` (`12 passed`, clean `tsc -b && vite build`)
+- Frontend: `cd frontend && npm test && npm run build` (`14 passed`, clean `tsc -b && vite build`)
 
 ---
 

@@ -191,7 +191,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const redBans = currentBans.filter((_, i) => i % 2 === 1).slice(0, 5);
   const advice = simResult.draft_step_advice;
 
-  const radius = 24;
+  const radius = 32;
   const circumference = 2 * Math.PI * radius;
   const ringOffset = circumference * (1 - secondsLeft / STAGE_SECONDS);
   const urgentClock = secondsLeft <= 8 && timerRunning && activeStep < 20;
@@ -432,7 +432,20 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 11, color: "var(--c9-cyan)", fontWeight: 700, letterSpacing: "0.05em" }}>
+                  <div
+                    style={{
+                      display: "inline-block",
+                      fontSize: 10.5,
+                      color: "var(--c9-cyan)",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      background: "rgba(56, 189, 248, 0.14)",
+                      border: "1px solid rgba(56, 189, 248, 0.3)",
+                      marginBottom: 4,
+                    }}
+                  >
                     {advice
                       ? `${advice.phase.toUpperCase()} · STEP ${Math.min(20, activeStep + 1)}/20`
                       : "STAGE"}
@@ -440,8 +453,8 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   <div
                     style={{
                       fontFamily: "'Space Grotesk', sans-serif",
-                      fontSize: 17,
-                      fontWeight: 700,
+                      fontSize: 17.5,
+                      fontWeight: 800,
                       marginTop: 2,
                     }}
                   >
@@ -454,26 +467,26 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   data-testid="stage-timer"
                 >
                   <svg
-                    width="60"
-                    height="60"
-                    viewBox="0 0 60 60"
+                    width="76"
+                    height="76"
+                    viewBox="0 0 76 76"
                     style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}
                   >
                     <circle
-                      cx="30"
-                      cy="30"
+                      cx="38"
+                      cy="38"
                       r={radius}
                       fill="rgba(11, 14, 20, 0.85)"
                       stroke="rgba(255,255,255,0.08)"
-                      strokeWidth="3.5"
+                      strokeWidth="4.2"
                     />
                     <circle
-                      cx="30"
-                      cy="30"
+                      cx="38"
+                      cy="38"
                       r={radius}
                       fill="none"
                       stroke={urgentClock ? "#f43f5e" : "#38bdf8"}
-                      strokeWidth="3.5"
+                      strokeWidth="4.2"
                       strokeLinecap="round"
                       strokeDasharray={circumference}
                       strokeDashoffset={ringOffset}

@@ -40,7 +40,7 @@ Rather than acting as another generic pick/ban tracker or past box-score viewer,
 
 #### How We Built It
 - **Backend (PyCharm Pro + FastAPI):** Deterministic Fearless rule engine (`158` champion metadata entries), Bayesian-smoothed comfort and pinch scoring, streaming Zstandard decompression for GRID `.jsonl.zst` feeds, Season 2026 Role Quest and coordinate-based role inference, and a **`14`-test `pytest` suite** verified with `.idea/runConfigurations/` and `backend/fearlessedge.http`.
-- **Frontend (WebStorm + React + TypeScript):** Workstation UI built with Vite, responsive stage draft board with a real 30-second countdown timer, Data Dragon champion portraits, typographic team monograms, and a **`12`-test `vitest` suite**.
+- **Frontend (WebStorm + React + TypeScript):** Workstation UI built with Vite, responsive stage draft board with a real 30-second countdown timer, Data Dragon champion portraits, typographic team monograms, and a **`14`-test `vitest` suite**.
 - **JetBrains + Multi-AI Engineering Story (Bonus Track):** All stage-time calculations run deterministically at `$0` runtime AI cost. During development, **PyCharm Pro** and **WebStorm** handled implementation, IDE run configs, debugging, and test parity, while **Antigravity** agents plus independent **DeepSeek**, **ChatGPT**, and **OpenCode** reviews audited telemetry edge cases and session isolation ([AI_WORKFLOW_CASE_STUDY.md](https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md)).
 
 #### Data & Asset Compliance
@@ -52,9 +52,9 @@ Rather than acting as another generic pick/ban tracker or past box-score viewer,
 Real Season 2026 `.jsonl.zst` feeds from GRID reorder `players[]` arrays non-positionally, decompress to 20-50 MB per match, and swap Blue/Red team sides between games. Reconciling those telemetry quirks while keeping `LIVE` user sessions strictly isolated on stateless serverless functions required systematic regression testing and multiple adversarial audits.
 
 #### Accomplishments That We're Proud Of
-- Verified Zstandard parser audit across **`6` real Bo3/Bo5 series (`24` pro games)** with `0` missing champions across `158` curated entries, alongside **`2` bundled Cloud9 Kia starter series (`7` games)** accessible in 1 click.
+- Verified Zstandard parser audit across **`6` real Bo3/Bo5 `.jsonl.zst` series (`24` pro games)** with `0` missing champions across `158` curated entries, alongside **`8` seeded synthetic demo series (`30` demo games)** and **`2` bundled Cloud9 Kia starter series** (`4G` vs TL + `3G` vs FLY = `7` total session games) accessible in 1 click.
 - Deterministic G1-G5 collapse projections, `Hard` vs. `Soft` parity between Python and TypeScript, and honest disclosure of every heuristic assumption.
-- Strict Demo vs. Live separation verified in production with `14` passing `pytest` tests, `12` passing `vitest` tests, and zero cross-session `LIVE_STORE` leakage.
+- Strict Demo vs. Live separation verified in production with `14` passing `pytest` tests, `14` passing `vitest` tests, and zero cross-session `LIVE_STORE` leakage.
 
 #### What's Next
 Tournament-block multi-series aggregation from scrim feeds and customizable coach comfort weighting for patch transitions.
@@ -65,9 +65,9 @@ Tournament-block multi-series aggregation from scrim feeds and customizable coac
 - [x] **Public Live Demo:** https://fearlessedge.vercel.app
 - [x] **Public GitHub Repo + MIT License:** https://github.com/GPOLNFT/fearlessedge
 - [x] **Official Starter `.jsonl.zst` Streaming Verified:** `Cloud9 Kia vs Team Liquid Alienware` (`3000374`) & `Cloud9 Kia vs FlyQuest` (`2754509`) cleanly parsed on demand
-- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `12/12` `vitest`, `tsc -b && vite build`)
+- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `14/14` `vitest`, `tsc -b && vite build`)
 - [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`
 - [x] **Bonus Case Study Updated:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
-- [ ] **Devpost Screenshot Gallery:** Attach fresh captures of all 4 app screens (`docs/screenshots/`) + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`12/12 vitest`)
+- [ ] **Devpost Screenshot Gallery:** Attach fresh captures of all 4 app screens (`docs/screenshots/`) + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`14/14 vitest`)
 - [ ] **YouTube Demo Video (< 2m30s, Public or Unlisted):** Narrate `Game 1 -> Game 5` walkthrough with [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md) using VoiceBox voice #2, upload, and paste link into `README.md` + Devpost
 - [ ] **Final Submit on Devpost** before January 12, 2027 (22:00 GMT+3)

@@ -35,9 +35,9 @@
 ---
 
 ### 01:55 - 02:25 | JetBrains & AI-Assisted Engineering Proof
-- **Visual:** Cut cleanly to **PyCharm Pro** running all `14` `pytest` tests green + `backend/fearlessedge.http` verification, then **WebStorm** showing the `12` passing `vitest` tests and TypeScript build.
+- **Visual:** Cut cleanly to **PyCharm Pro** running all `14` `pytest` tests green + `backend/fearlessedge.http` verification, then **WebStorm** showing the `14` passing `vitest` tests and TypeScript build.
 - **Voiceover:**
-  > "Under the hood, AI accelerated telemetry reverse-engineering, Season 2026 role resolution, and adversarial edge-case audits, while JetBrains PyCharm Pro, WebStorm, and the native HTTP client powered debugging and verification across 14 backend tests, 12 frontend suites, and stateless Vercel deployments."
+  > "Under the hood, AI accelerated telemetry reverse-engineering, Season 2026 role resolution, and adversarial edge-case audits, while JetBrains PyCharm Pro, WebStorm, and the native HTTP client powered debugging and verification across 14 backend tests, 14 frontend tests, and stateless Vercel deployments."
 
 ---
 

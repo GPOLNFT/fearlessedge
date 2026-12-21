@@ -13,16 +13,16 @@ During competitive League of Legends drafts, coaches work under a **30-second pi
 
 FearlessEdge strictly separates **engineering-time AI acceleration** from **runtime deterministic execution**:
 - **At Runtime (On Stage):** Pure deterministic Python and TypeScript solvers compute Hard/Soft Fearless lockouts, Bayesian comfort scores, `10-Second Coach Brief` cards, `FLEX THREAT RADAR`, `G1-G5` pool collapse projections, and `HOW TO WIN PLAN` tips locally with `$0` AI API cost.
-- **During Engineering (In IDE & CI):** Coding agents accelerated schema discovery, full-stack edits, and adversarial testing inside a workflow anchored by **JetBrains PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`, plus `14` `pytest` and `12` `vitest` tests.
+- **During Engineering (In IDE & CI):** Coding agents accelerated schema discovery, full-stack edits, and adversarial testing inside a workflow anchored by **JetBrains PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`, plus `14` `pytest` and `14` `vitest` tests.
 
 ---
 
 ## JetBrains Tooling Contributions
 
 - **PyCharm Pro:** Primary Python environment for FastAPI backend engineering, breakpoint inspection of Zstandard parsing (`jsonl_parser.py`) and Season 2026 role resolution, and IDE-integrated execution of `FearlessEdge Tests (pytest)` (`14/14` passing).
-- **WebStorm:** Frontend TypeScript/React development for `DraftWarRoom.tsx`, `PoolMatrixView.tsx`, `ScoutingDossierView.tsx`, and `GridHubView.tsx`, Vite server orchestration (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `vitest` test debugging (`12/12` passing).
+- **WebStorm:** Frontend TypeScript/React development for `DraftWarRoom.tsx`, `PoolMatrixView.tsx`, `ScoutingDossierView.tsx`, and `GridHubView.tsx`, Vite server orchestration (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `vitest` test debugging (`14/14` passing).
 - **Native JetBrains HTTP Client (`backend/fearlessedge.http`):** Reproducible endpoint verification directly inside the IDE covering `/api/health`, `validate-action` rule rejections, Game 3-5 simulations, `745`-entry starter catalog search, and `load-starter-files` streaming.
-- **JetBrains Air (`air 3.2.0`):** Installed and opened cleanly on the project workspace during setup. *(Transparency note: Promo Junie AI Ultimate tokens returned `Insufficient account balance` / `Out of credits`, so actual agentic coding, browser E2E checks, and audits were executed via Antigravity agents alongside PyCharm Pro, WebStorm, DeepSeek, ChatGPT, and OpenCode rather than Junie.)*
+- **JetBrains Air (`air 3.2.0`):** Installed locally on the workspace. *(Transparency note: Because the local Air CLI session is not signed in, live Junie credit balances could not be verified and our engineering pipeline does not depend on Junie; agentic coding, browser verification, and audits were executed cleanly via Antigravity agents alongside PyCharm Pro, WebStorm, DeepSeek, ChatGPT, and OpenCode.)*
 
 ---
 
@@ -54,14 +54,14 @@ FearlessEdge strictly separates **engineering-time AI acceleration** from **runt
 - **AI-Assisted Discovery:** Adversarial testing highlighted mismatched turn-order errors and transient `Hard -> Soft` mode flash while async requests were in flight.
 - **Engineering Decision:** Maintain mirrored rule engines in Python and TypeScript, drive coach banner badges from `simResult.fearless_mode` (preventing transient stale labels), and validate both `Hard` (`Series-Locked`) and `Soft` (`Enemy Locked`) states independently.
 - **Implementation:** Parallel `draft_rules.py` and `draftRules.ts` validators, mode-synced `Fearless Cascade` cards in `DraftWarRoom.tsx`, and clipboard failure error handling (`Copy Blocked`).
-- **Verification:** Verified via `14` `pytest` tests, `12` `vitest` tests, `.github/workflows/ci.yml`, and live Draft Stage toggle checks.
+- **Verification:** Verified via `14` `pytest` tests, `14` `vitest` tests, `.github/workflows/ci.yml`, and live Draft Stage toggle checks.
 
 ### 5. Multi-Model Adversarial Review Loop (Antigravity, DeepSeek, ChatGPT & OpenCode)
 - **Before:** Early drafts suffered from ambiguous provenance badges (`10G` next to `8 series`), silent `allSeries[0]` fallback when mismatched teams lacked head-to-head series, zero-score comp mislabeling (`Teamfight Engage`), and unclear `745`-catalog vs parsed-match metrics.
 - **AI-Assisted Discovery:** Running independent reviews through **DeepSeek**, **ChatGPT**, and **OpenCode** alongside **Antigravity** browser DOM checks exposed UX friction, misleading `"30 Enemy Locked"` Hard-mode copy, and unmeasured marketing timing claims.
 - **Engineering Decision:** Treat external audit findings as prioritized engineering tickets: fix real data provenance (`matches_count` / `series_count` + `head_to_head_matches`), remove unmeasured speed claims, and center product storytelling on `Game 1 -> Game 5` series foresight.
 - **Implementation:** Shipped `10-Second Coach Brief`, explicit `H2H` provenance counts, `Loaded Session Series` labeling, clean `"Unclassified / Balanced"` fallback for unknown comps, and aligned `README.md` + `DEVPOST_SUBMISSION_GUIDE.md`.
-- **Verification:** Full local `pytest` (`14/14`), `vitest` (`12/12`), `tsc -b && vite build`, plus zero-console-error / zero-4xx Playwright verification on `https://fearlessedge.vercel.app`.
+- **Verification:** Full local `pytest` (`14/14`), `vitest` (`14/14`), `tsc -b && vite build`, plus zero-console-error / zero-4xx Playwright verification on `https://fearlessedge.vercel.app`.
 
 ---
 

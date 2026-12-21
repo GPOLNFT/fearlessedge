@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Ban, CheckCircle2, Shield, Users, Zap } from "lucide-react";
+import { Ban, CheckCircle2, Lock, Shield, Users, Zap } from "lucide-react";
 import { FearlessSimulationResponse, Role } from "../types";
 import { ChampAvatar } from "./ChampAvatar";
 import { RoleIcon } from "./RoleIcon";
@@ -37,9 +37,9 @@ export const PoolMatrixView: React.FC<PoolMatrixViewProps> = ({
       {/* Left: Opponent Role Depletion Matrix */}
       <div className="panel">
         <div className="panel-header">
-          <h3 className="panel-title">
+            <h3 className="panel-title">
             <Shield size={15} color="var(--crimson)" />
-            Opponent Pool Depletion — {simResult.opponent_team_name}
+            Opponent Pool Depletion: {simResult.opponent_team_name}
           </h3>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <input
@@ -100,6 +100,23 @@ export const PoolMatrixView: React.FC<PoolMatrixViewProps> = ({
                 </span>
               </div>
 
+              <div className="bar-track" style={{ marginBottom: 9, height: 4 }}>
+                <div
+                  className="bar-fill"
+                  style={{
+                    width: `${pool.pool_survival_pct}%`,
+                    background:
+                      pool.depletion_risk === "CRITICAL"
+                        ? "#f43f5e"
+                        : pool.depletion_risk === "WARNING"
+                          ? "#eab308"
+                          : pool.depletion_risk === "HEALTHY"
+                            ? "#10b981"
+                            : "#64748b",
+                  }}
+                />
+              </div>
+
               {pool.champions
                 .filter((c) =>
                   !searchTerm.trim()
@@ -132,12 +149,25 @@ export const PoolMatrixView: React.FC<PoolMatrixViewProps> = ({
                           {c.champion}{" "}
                           <span className={`dmg-tag ${c.damage_type}`}>{c.damage_type}</span>
                         </div>
-                        <div style={{ fontSize: 10, color: "var(--text-muted)" }}>
-                          {c.status === "LOCKED_FEARLESS"
-                            ? `LOCKED G${c.locked_in_game}`
-                            : c.status !== "AVAILABLE"
-                              ? c.status
-                              : c.traits.slice(0, 2).join(" · ")}
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            color: "var(--text-muted)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          {c.status === "LOCKED_FEARLESS" ? (
+                            <>
+                              <Lock size={10} color="#fca5a5" />
+                              <span>LOCKED G{c.locked_in_game}</span>
+                            </>
+                          ) : c.status !== "AVAILABLE" ? (
+                            c.status
+                          ) : (
+                            c.traits.slice(0, 2).join(" / ")
+                          )}
                         </div>
                       </div>
                     </div>

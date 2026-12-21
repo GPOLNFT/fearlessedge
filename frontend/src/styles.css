@@ -7,8 +7,8 @@
   --border: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.12);
   --text-primary: #e6edf3;
-  --text-secondary: #9aa7b8;
-  --text-muted: #6c7a8e;
+  --text-secondary: #a9b7ca;
+  --text-muted: #93a1b5;
 
   --c9-cyan: #38bdf8;
   --c9-cyan-soft: rgba(56, 189, 248, 0.13);
@@ -663,8 +663,8 @@ body {
 
 .timer-ring-wrap {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 76px;
+  height: 76px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -672,7 +672,7 @@ body {
 
 .timer-ring-text {
   position: relative;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 800;
   z-index: 1;
 }
