@@ -44,11 +44,13 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
    - **G1-G5 Dossier (`ScoutingDossierView.tsx`):** Forward Game 1-5 collapse projection table with disclosed assumptions, **`Print / Save PDF`**, and `.md` export.
    - **Macro 0-15m & GRID Hub (`MacroView.tsx`, `GridHubView.tsx`):** Observed First Blood / Voidgrub vs. Dragon SVG map, **745-Series Pro Team Scout**, multi-file `.jsonl.zst` upload (`<= 10 MB`), and **`Raw JSONL`** telemetry preview (session-cached up to `8` LIVE series).
 
-### Live Application Views
+### Live Application & JetBrains IDE Views
 - **Draft Stage:** ![Draft Stage](docs/screenshots/01-draft-stage.png)
 - **Pool Matrix:** ![Pool Matrix](docs/screenshots/02-pool-matrix.png)
 - **G1-G5 Dossier:** ![G1-G5 Dossier](docs/screenshots/03-g1-g5-dossier.png)
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
+- **PyCharm Pro (`14/14 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
+- **WebStorm (`14/14 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
 
 ---
 

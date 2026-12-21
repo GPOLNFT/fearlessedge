@@ -81,6 +81,6 @@ FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a sh
 - [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http` (`10/10` HTTP endpoints verified `200`)
 - [x] **Methodology & Bonus Case Study Ready:** [METHODOLOGY.md](METHODOLOGY.md) & [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
 - [x] **Devpost Account Authenticated:** Verified logged in as `GPOLNFT` on Devpost portal (`22` days left until `12 Oca 2027`)
-- [ ] **Devpost Screenshot Gallery:** Attach `docs/screenshots/01..04` + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`14/14 vitest`) captures
+- [x] **Devpost Screenshot Gallery:** `docs/screenshots/01..04` + PyCharm (`05-pycharm-pytest-http.jpg`, `14/14 pytest` + `fearlessedge.http`) & WebStorm (`06-webstorm-vitest.jpg`, `14/14 vitest`) ready in `docs/screenshots/`
 - [ ] **YouTube Demo Video (< 2m30s, Public or Unlisted):** Narrate `Game 1 -> Game 5` walkthrough with [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md) using VoiceBox voice #2, upload, and paste link into `README.md` + Devpost
 - [ ] **Final Submit on Devpost** before January 12, 2027 (22:00 GMT+3)
