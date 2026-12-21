@@ -1,6 +1,6 @@
 # FearlessEdge: Demo Video Script (< 2m30s)
 
-**Target Length:** ~2 minutes 20 seconds (strictly under 3:00 limit)  
+**Target Length:** ~2 minutes 25 seconds (strictly under 3:00 limit)  
 **Audio Voiceover:** English (`VoiceBox Profile #2: voice2 / am_michael`)  
 **Tone:** Calm, clear coaching product walkthrough centered on **Game 1 -> Game 5 champion pool collapse** and concrete evidence.
 
@@ -16,7 +16,7 @@
 ### 00:20 - 00:45 | Real Cloud9 GRID Data (`1-Click Cloud9 Live`)
 - **Visual:** Click **`LIVE GRID DATA`** -> click **`1-Click Cloud9 Live`** in the top bar -> show badge switch to `LIVE GRID / UPLOADED DATA (4 Games / 2 Series · 4 H2H)` and flash briefly over **`GRID & JSONL`** (`745` Catalog Pro Team Scout + **`Raw JSONL`** preview on series `3000374`).
 - **Voiceover:**
-  > "FearlessEdge strictly isolates synthetic demo data from real match telemetry. With one click, without an API key, we stream real compressed `.jsonl.zst` Cloud9 match archives directly from Cloud9's official starter repository, or search 745 catalog series on demand. Notice every stat ties directly back to real parsed GRID events."
+  > "FearlessEdge strictly isolates synthetic demo data from real match telemetry. With one click, without an API key, we stream real compressed `.jsonl.zst` Cloud9 match archives directly from Cloud9's official starter repository, or search 745 catalog series on demand. Observed telemetry metrics are derived from parsed GRID events, while heuristic scores and future projections are clearly labeled."
 
 ---
 
@@ -34,14 +34,14 @@
 
 ---
 
-### 01:55 - 02:25 | JetBrains & AI-Assisted Engineering Proof
+### 01:55 - 02:20 | JetBrains & AI-Assisted Engineering Proof
 - **Visual:** Cut cleanly to **PyCharm Pro** running all `14` `pytest` tests green + `backend/fearlessedge.http` verification, then **WebStorm** showing the `14` passing `vitest` tests and TypeScript build.
 - **Voiceover:**
   > "Under the hood, AI accelerated telemetry reverse-engineering, Season 2026 role resolution, and adversarial edge-case audits, while JetBrains PyCharm Pro, WebStorm, and the native HTTP client powered debugging and verification across 14 backend tests, 14 frontend tests, and stateless Vercel deployments."
 
 ---
 
-### 02:25 - 02:30 | Closing
+### 02:20 - 02:25 | Closing
 - **Visual:** Hold cleanly on FearlessEdge logo + `https://fearlessedge.vercel.app`.
 - **Voiceover:**
   > "FearlessEdge. Predict the collapse. Control the draft."

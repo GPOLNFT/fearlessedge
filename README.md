@@ -91,7 +91,7 @@ FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfig
 ## Quick Local Setup (Portable)
 
 ```bash
-# 1. Backend (Python 3.12+)
+# 1. Backend (Python 3.12+; verified on 3.12 in CI and 3.14.2 in PyCharm)
 cd backend
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
