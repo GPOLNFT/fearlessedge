@@ -20,7 +20,7 @@ FearlessEdge strictly separates **engineering-time AI acceleration** from **runt
 ## JetBrains Tooling Contributions
 
 - **PyCharm Pro:** Primary Python environment for FastAPI backend engineering, breakpoint inspection of Zstandard parsing (`jsonl_parser.py`) and Season 2026 role resolution, and IDE-integrated execution of `FearlessEdge Tests (pytest)` (`14/14` passing).
-- **WebStorm:** Frontend TypeScript/React development for `DraftWarRoom.tsx`, `PoolMatrixView.tsx`, `ScoutingDossierView.tsx`, and `GridHubView.tsx`, Vite server orchestration (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `vitest` test debugging (`14/14` passing).
+- **WebStorm:** Frontend TypeScript/React development for `DraftWarRoom.tsx`, `PoolMatrixView.tsx`, `ScoutingDossierView.tsx`, and `GridHubView.tsx`, Vite server orchestration ([FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml)), and 1-click `vitest` test debugging ([FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml), `14/14` passing).
 - **Native JetBrains HTTP Client (`backend/fearlessedge.http`):** Reproducible endpoint verification directly inside the IDE covering `/api/health`, `validate-action` rule rejections, Game 3-5 simulations, `745`-entry starter catalog search, and `load-starter-files` streaming.
 - **JetBrains Air (`air 3.2.0`):** Installed locally on the workspace. *(Transparency note: Because the local Air CLI session is not signed in, live Junie credit balances could not be verified and our engineering pipeline does not depend on Junie; agentic coding, browser verification, and audits were executed cleanly via Antigravity agents alongside PyCharm Pro, WebStorm, DeepSeek, ChatGPT, and OpenCode.)*
 

@@ -61,13 +61,26 @@ Tournament-block multi-series aggregation from scrim feeds and customizable coac
 
 ---
 
+### Official Devpost "Submission Specifics" Quick Fields
+
+#### Methodology Write-up (Paste if separate box is shown)
+FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a shared Python/TypeScript engine locks prior-game picks under Hard or Soft rules, scores per-role comfort with Bayesian smoothing (`alpha=2.0`, `p0=0.50`) over real GRID `.jsonl.zst` telemetry (Season 2026 Role Quest + CS + early coordinate lane inference), and projects Game 1 to Game 5 pool collapse while clearly labeling every heuristic index vs. observed stat (`METHODOLOGY.md`).
+
+#### Tooling Explanation (JetBrains)
+- **PyCharm Pro:** FastAPI backend engineering, Zstandard `.jsonl.zst` parser & role-resolver debugging (`.idea/runConfigurations/FearlessEdge_Backend.xml`), `14/14` `pytest` execution, and endpoint testing with native JetBrains HTTP Client (`backend/fearlessedge.http`).
+- **WebStorm:** React + TypeScript UI implementation (`DraftWarRoom`, `PoolMatrixView`, `ScoutingDossierView`, `MacroView`, `GridHubView`), Vite dev server (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `14/14` `vitest` UI test execution (`.idea/runConfigurations/FearlessEdge_Vitest.xml`).
+- **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace (with agentic coding and verification executed cleanly via Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI).
+
+---
+
 ## Pre-Submit Checklist
 - [x] **Public Live Demo:** https://fearlessedge.vercel.app
 - [x] **Public GitHub Repo + MIT License:** https://github.com/GPOLNFT/fearlessedge
 - [x] **Official Starter `.jsonl.zst` Streaming Verified:** `Cloud9 Kia vs Team Liquid Alienware` (`3000374`) & `Cloud9 Kia vs FlyQuest` (`2754509`) cleanly parsed on demand
-- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `14/14` `vitest`, `tsc -b && vite build`)
-- [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http`
-- [x] **Bonus Case Study Updated:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
-- [ ] **Devpost Screenshot Gallery:** Attach fresh captures of all 4 app screens (`docs/screenshots/`) + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`14/14 vitest`)
+- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `14/14` `vitest`, `tsc -b && vite build`) verified green on GitHub Actions
+- [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http` (`10/10` HTTP endpoints verified `200`)
+- [x] **Methodology & Bonus Case Study Ready:** [METHODOLOGY.md](METHODOLOGY.md) & [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
+- [x] **Devpost Account Authenticated:** Verified logged in as `GPOLNFT` on Devpost portal (`22` days left until `12 Oca 2027`)
+- [ ] **Devpost Screenshot Gallery:** Attach `docs/screenshots/01..04` + PyCharm (`14/14 pytest` + `fearlessedge.http`) & WebStorm (`14/14 vitest`) captures
 - [ ] **YouTube Demo Video (< 2m30s, Public or Unlisted):** Narrate `Game 1 -> Game 5` walkthrough with [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md) using VoiceBox voice #2, upload, and paste link into `README.md` + Devpost
 - [ ] **Final Submit on Devpost** before January 12, 2027 (22:00 GMT+3)

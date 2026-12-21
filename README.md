@@ -80,7 +80,7 @@ flowchart LR
 
 FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfigurations/`:
 - **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`14`** `pytest` cases.
-- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and `14` `vitest` UI tests.
+- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `14` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
 - **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace; since the local Air CLI session is signed out, live Junie token allowances could not be verified and our build/test pipeline does not depend on Junie. All coding and verification ran deterministically via Antigravity agents, multi-model audits, PyCharm Pro, WebStorm, and GitHub Actions CI.
 
