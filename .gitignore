@@ -13,6 +13,8 @@ frontend/dist/
 # IDE user-specific
 .idea/workspace.xml
 .idea/shelf/
+.idea/vcs.xml
+.idea/runConfigurations/FearlessEdge_Tests__pytest_.xml
 *.log
 
 # Starter dataset archives (do not commit Cloud9 GRID .zst files)

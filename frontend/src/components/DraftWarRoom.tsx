@@ -536,7 +536,13 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                           <Info size={14} />
                         </button>
                         <button
-                          className={`btn btn-sm ${advice.action === "BAN" ? "btn-gold" : "btn-primary"}`}
+                          className={`btn btn-sm ${
+                            i === 0
+                              ? advice.action === "BAN"
+                                ? "btn-gold"
+                                : "btn-primary"
+                              : ""
+                          }`}
                           onClick={() => onExecuteStageAction(rec.champion, rec.target_role)}
                         >
                           {advice.action === "BAN" ? "Execute Ban" : "Lock Pick"}

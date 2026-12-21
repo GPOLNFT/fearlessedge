@@ -1,5 +1,7 @@
 # FearlessEdge
 
+[![FearlessEdge CI](https://github.com/GPOLNFT/fearlessedge/actions/workflows/ci.yml/badge.svg)](https://github.com/GPOLNFT/fearlessedge/actions/workflows/ci.yml)
+
 **Predict the opponent's shrinking options. Make the next draft decision with confidence.**
 
 FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built for professional League of Legends coaches and analysts. Across Bo3 and Bo5 series, it models how an opponent's champion pool narrows from Game 1 through Game 5 and surfaces evidence-backed draft decisions within a 30-second stage clock at `$0` runtime AI cost.
