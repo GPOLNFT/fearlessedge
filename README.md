@@ -19,7 +19,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 ## Three Core Pillars
 
 1. **Draft Control:** Enforces Hard (`Series-Locked`) and Soft (`Enemy Locked`) Fearless rules across a 20-step competitive pick/ban tracker, live 30-second countdown clock, legal-turn validation, and undo/reset state recovery.
-2. **Opponent Intelligence:** Combines per-role comfort scoring (`158` champion metadata entries), **`FLEX THREAT RADAR`**, **`745`-entry Pro Team Scout** (`lol/series.csv` search + on-demand `.jsonl.zst` streaming), and a `0-15m` Early-Game Macro Fingerprint (suppressed cleanly when sample size `< 3` games).
+2. **Opponent Intelligence:** Combines per-role comfort scoring (`164` champion metadata entries), **`FLEX THREAT RADAR`**, **`745`-entry Pro Team Scout** (`lol/series.csv` search + on-demand `.jsonl.zst` streaming), and a `0-15m` Early-Game Macro Fingerprint (suppressed cleanly when sample size `< 3` games).
 3. **Series Foresight:** Connects prior-game lockouts to **`G1-G5 Pool Collapse Forecast`**, the **`10-Second Coach Brief`** strip, and explainable **`HOW TO WIN PLAN`** recommendations exported cleanly to Print/PDF or Markdown.
 
 ---
@@ -49,7 +49,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Pool Matrix:** ![Pool Matrix](docs/screenshots/02-pool-matrix.png)
 - **G1-G5 Dossier:** ![G1-G5 Dossier](docs/screenshots/03-g1-g5-dossier.png)
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
-- **PyCharm Pro (`14/14 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
+- **PyCharm Pro (`fearlessedge.http` + pytest run; screenshot captured at the earlier `14/14`, current suite is `15/15`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
 - **WebStorm (`14/14 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
 
 ---
@@ -59,7 +59,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 To keep every metric exact and transparent:
 - **Seeded Synthetic Demo Dataset (`backend/data/*.jsonl`):** **`8`** synthetic series totaling **`30`** synthetic games (`5+3+4+3+3+4+5+3`), strictly isolated inside `DEMO_STORE`.
 - **Official Catalog Search (`lol/series.csv`):** Searches **`745`** official LoL series records on demand via `GET /api/starter/series` and streams any selected archive (`<= 25 MB` compressed cap) into the caller's browser session.
-- **Real GRID Parser & Empirical Backtest Audit:** Verified against **`36`** real `.jsonl.zst` series (**`58`** pro games, **`580`** player-game rows) across `Cloud9 Kia`, `Team Liquid Alienware`, and `FlyQuest` feeds with `0` parser failures and `0` missing champions across `159` entries in `champion_meta.py` (catching and adding `Riven` during audit). In strict causal replay (`26` `g >= 2` perspectives, zero future leakage), FearlessEdge Top-3 ban targets achieved **`69.2%` exact ban recall** (`18/26` vs `19.4%` random baseline) and **`96.2%` contested priority** (`25/26`), with full hits and misses published in [docs/EMPIRICAL_EVALUATION.md](docs/EMPIRICAL_EVALUATION.md).
+- **Real GRID Parser & Empirical Causal Backtest:** Verified against **`118`** real `.jsonl.zst` series (**`300`** pro games, **`3,000`** player-game rows; all catalog series involving `Cloud9 Kia`, `Team Liquid Alienware`, or `FlyQuest`) with `0` failed archives and `0` unknown champions across `164` entries in `champion_meta.py` (audit additions: `Riven`, `Irelia`, `Warwick`, `Kassadin`, `Rammus`, and 2026 Mid release `Locke`). In strict causal replay (`338` `g >= 2` perspectives across `169` distinct games, zero future leakage): Top-3 ban recall **`60.9%`** (`206/338`, 95% CI `55.7–66.0`) vs `19.2%` random; contested `88.8%`; own-team ban recall `34.3%`; `g >= 3` role-collapse off-comfort **`CRITICAL` `84.7%` vs `WARNING` `58.9%` vs `HEALTHY` `28.1%`**. **Honest baseline check:** causal meta-ban-frequency (`84.6%`) and repeat-series-ban (`92.9%`) heuristics beat the pinch-ranked Top-3 on ban recall in the target cohort. The full `745`-series catalog check (`553` evaluated, `1,934` perspectives; `0` failed archives, `0` unknown champions) reproduces the same ranking: engine Top-3 ban recall `66.4%` (`1,285/1,934`, 95% CI `64.3–68.5`) vs `19.0%` random, own-team ban recall `37.3%`, and `g >= 3` off-comfort `CRITICAL`/`WARNING`/`HEALTHY` `84.1%`/`57.9%`/`32.5%`; causal meta-ban (`85.6%`) and repeat-series-ban (`91.7%`) baselines again lead on ban recall. The Season 2026-only scope (`207` rows, `133` evaluated, `474` perspectives) tells the same story: engine Top-3 ban recall `65.2%` (`309/474`, 95% CI `60.8–69.3`) vs `19.1%` random; it edges the raw opponent-pick heuristic (`65.2%` vs `63.3%`) but trails meta-ban (`92.0%`) and repeat-series (`95.8%`) baselines, while collapse labels remain monotonic (`83.6%`/`52.2%`/`38.3%`). The engine is positioned as explainable opponent-pool targeting, not superior ban prediction. Full baseline comparison, hits/misses, limitations, and all three cohort tables are in [docs/EMPIRICAL_EVALUATION.md](docs/EMPIRICAL_EVALUATION.md).
 - **1-Click Cloud9 Live Bundle:** Streams **`2`** Cloud9 Kia starter series (`4` games vs Team Liquid Alienware + `3` games vs FlyQuest = **`7`** total real games in session; **`4` Games / `2` Series · `4` H2H** shown for the TL vs C9 matchup).
 
 ---
@@ -110,7 +110,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`. API docs are also live at `/docs` and `/openapi.json`.  
 Run all checks:
-- Backend: `cd backend && pytest -v` (`14 passed`)
+- Backend: `cd backend && pytest -v` (`15 passed`)
 - Frontend: `cd frontend && npm test && npm run build` (`14 passed`, clean `tsc -b && vite build`)
 
 ---
@@ -119,7 +119,8 @@ Run all checks:
 
 | Honest Limitation | Planned Next Step |
 |---|---|
-| Covers `158` curated pro-meta champions in `backend/app/champion_meta.py` (unlisted champions use neutral fallback tags) | Sync metadata JSON periodically from Riot Data Dragon patch manifests |
+| Covers `164` curated pro-meta champions in `backend/app/champion_meta.py` (unlisted champions use neutral fallback tags) | Sync metadata JSON periodically from Riot Data Dragon patch manifests |
+| Pinch-ranked Top-3 ban targets beat random (`60.9%` vs `19.2%` target-cohort ban recall) but lose to causal meta-ban (`84.6%`) and repeat-series-ban (`92.9%`) heuristics; `48.8%` of ranked slots go untouched; pick advice, Draft Edge, macro indices, and counterfactual win value are not validated by this backtest | Blend pinch with a causal draft-priority term and own-pool penalty, then build a pick/win evaluation and re-run the same causal protocol |
 | Comfort scores, Pinch scores, and Draft Edge percentages are transparent **heuristics**, not calibrated win probabilities | Calibrate empirical weights against larger tournament datasets |
 | Browser upload accepts up to `10 MB` compressed per `.jsonl.zst` file (starter streaming enforces `25 MB` compressed / `80 MB` uncompressed caps) | Add chunked client-side streaming for extended marathon series |
 | Stateless LIVE sessions retain up to `8` cached series in browser `sessionStorage`; clearing storage or exceeding quota drops older `Raw JSONL` preview lines | Add optional IndexedDB persistence for multi-tournament scouting packs |

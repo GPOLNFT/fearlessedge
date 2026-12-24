@@ -1,7 +1,9 @@
 # FearlessEdge: Demo Video Script (< 2m30s)
 
-**Target Length:** ~2 minutes 25 seconds (strictly under 3:00 limit)  
-**Audio Voiceover:** English (`VoiceBox Profile #2: voice2 / am_michael`)  
+**Target Length:** ~2 minutes 25–29 seconds (strictly under 2m30 and the 3:00 limit)
+
+**Audio Voiceover:** English (`VoiceBox Profile #2: voice2 / am_michael`)
+
 **Tone:** Calm, clear coaching product walkthrough centered on **Game 1 -> Game 5 champion pool collapse** and concrete evidence.
 
 ---
@@ -34,14 +36,14 @@
 
 ---
 
-### 01:55 - 02:20 | JetBrains & AI-Assisted Engineering Proof
-- **Visual:** Cut cleanly to **PyCharm Pro** running all `14` `pytest` tests green + `backend/fearlessedge.http` verification, then **WebStorm** showing the `14` passing `vitest` tests and TypeScript build.
+### 01:55 - 02:24 | JetBrains, Tests & Honest Backtest Evidence
+- **Visual:** Cut cleanly to a live **PyCharm Pro** run of all `15` `pytest` tests green + `backend/fearlessedge.http` verification (re-record the run, since the committed screenshot shows the earlier 14-test run), then **WebStorm** showing the `14` passing `vitest` tests and TypeScript build, then a brief terminal overlay of the causal backtest summary (`eval_pro_series.py --summary`; full tables in `docs/EMPIRICAL_EVALUATION.md`).
 - **Voiceover:**
-  > "Under the hood, AI accelerated telemetry reverse-engineering, Season 2026 role resolution, and adversarial edge-case audits, while JetBrains PyCharm Pro, WebStorm, and the native HTTP client powered debugging and verification across 14 backend tests, 14 frontend tests, and stateless Vercel deployments."
+  > "Under the hood, AI accelerated telemetry reverse-engineering and adversarial audits, while PyCharm Pro, WebStorm, and the JetBrains HTTP client verified 15 backend tests, 14 frontend tests, and a zero-leakage backtest on 118 real GRID series: critical collapse labels were 84.7 percent off-comfort versus 28.1 percent healthy, while simple ban heuristics beat our Top-3 recall, which we report openly."
 
 ---
 
-### 02:20 - 02:25 | Closing
-- **Visual:** Hold cleanly on FearlessEdge logo + `https://fearlessedge.vercel.app`.
+### 02:24 - 02:29 | Closing
+- **Visual:** Hold cleanly on FearlessEdge logo + `https://fearlessedge.vercel.app` + `github.com/GPOLNFT/fearlessedge`.
 - **Voiceover:**
   > "FearlessEdge. Predict the collapse. Control the draft."

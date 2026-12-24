@@ -1009,6 +1009,7 @@ def test_empirical_pro_series_evaluator_causal_metrics():
 
     from eval_pro_series import evaluate_cohort
 
+    bootstrap_store()
     cohort = list(DEMO_STORE.series_by_id.values())
     report = evaluate_cohort(cohort)
     assert report["series_count"] == len(cohort)
@@ -1017,5 +1018,21 @@ def test_empirical_pro_series_evaluator_causal_metrics():
     assert report["ban_eval_perspectives"] > 0
     assert 0.0 <= report["ban_hit_rate_pct"] <= 100.0
     assert 0.0 <= report["contested_hit_rate_pct"] <= 100.0
-    assert "critical_or_high_total" in report["collapse_calibration"]
+    assert report["ban_eval_distinct_games"] > 0
+    assert "critical" in report["collapse_calibration"]
+    assert "warning_or_healthy" in report["collapse_calibration"]
+    assert "by_risk" in report["collapse_calibration"]
+    for baseline in ("random_uniform", "opp_raw_pick_freq_top3", "meta_ban_freq_top3", "repeat_series_bans_top3"):
+        assert baseline in report["baselines"]
+    for baseline in ("opp_raw_pick_freq_top3", "meta_ban_freq_top3", "repeat_series_bans_top3"):
+        data = report["baselines"][baseline]
+        assert "own_ban" in data and "own_top1_ban" in data
+        assert data["disposition"]["total"] > 0
+    ci = report["ban_hit_ci95_pct"]
+    assert ci[0] is not None and ci[1] is not None and ci[0] <= report["ban_hit_rate_pct"] <= ci[1]
+    rd = report["recommendation_disposition"]
+    assert rd["total"] > 0 and sum(rd["counts"].values()) == rd["total"]
+    assert sum(rd["pct"].values()) <= 100.1
+    assert report["top1_disposition"]["total"] == report["ban_eval_perspectives"]
+    assert 0.0 <= rd["left_up_punish_rate_pct"] <= 100.0
 

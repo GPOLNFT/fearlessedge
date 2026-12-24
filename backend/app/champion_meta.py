@@ -44,6 +44,7 @@ CHAMPION_META: Dict[str, ChampMeta] = {
     "Shen": {"ddragon": "Shen", "damage": "AP", "traits": ["Global", "Frontline", "Peel"], "blind_safe": True},
     "Sett": {"ddragon": "Sett", "damage": "AD", "traits": ["Frontline", "Engage", "Skirmish"], "blind_safe": False},
     "Riven": {"ddragon": "Riven", "damage": "AD", "traits": ["Skirmish", "Dive", "Splitpush"], "blind_safe": False},
+    "Irelia": {"ddragon": "Irelia", "damage": "AD", "traits": ["Skirmish", "Dive", "Splitpush"], "blind_safe": False},
     "Pantheon": {"ddragon": "Pantheon", "damage": "AD", "traits": ["Early", "Pick", "Global"], "blind_safe": True},
     "Swain": {"ddragon": "Swain", "damage": "AP", "traits": ["Teamfight", "Zone", "Frontline"], "blind_safe": False},
     "Vladimir": {"ddragon": "Vladimir", "damage": "AP", "traits": ["Scaling", "Teamfight"], "blind_safe": False},
@@ -84,11 +85,13 @@ CHAMPION_META: Dict[str, ChampMeta] = {
     "Bel'Veth": {"ddragon": "Belveth", "damage": "AD", "traits": ["Early", "Skirmish", "Objective"], "blind_safe": False},
     "Shyvana": {"ddragon": "Shyvana", "damage": "MIXED", "traits": ["Objective", "Scaling", "Zone"], "blind_safe": False},
     "Amumu": {"ddragon": "Amumu", "damage": "AP", "traits": ["Engage", "Frontline", "Teamfight"], "blind_safe": False},
+    "Rammus": {"ddragon": "Rammus", "damage": "AP", "traits": ["Engage", "Frontline", "Pick"], "blind_safe": False},
     "Kha'Zix": {"ddragon": "Khazix", "damage": "AD", "traits": ["Pick", "Skirmish"], "blind_safe": False},
     "Rengar": {"ddragon": "Rengar", "damage": "AD", "traits": ["Pick", "Dive"], "blind_safe": False},
     "Diana": {"ddragon": "Diana", "damage": "AP", "traits": ["Engage", "Dive", "Teamfight"], "blind_safe": False},
     "Ekko": {"ddragon": "Ekko", "damage": "AP", "traits": ["Pick", "Dive", "Skirmish"], "blind_safe": False},
     "Briar": {"ddragon": "Briar", "damage": "AD", "traits": ["Dive", "Pick", "Skirmish"], "blind_safe": False},
+    "Warwick": {"ddragon": "Warwick", "damage": "MIXED", "traits": ["Skirmish", "Dive", "Early"], "blind_safe": False},
 
     # Mid
     "Azir": {"ddragon": "Azir", "damage": "AP", "traits": ["Scaling", "Waveclear", "Engage"], "blind_safe": True},
@@ -125,6 +128,8 @@ CHAMPION_META: Dict[str, ChampMeta] = {
     "Malzahar": {"ddragon": "Malzahar", "damage": "AP", "traits": ["Waveclear", "Pick"], "blind_safe": False},
     "Talon": {"ddragon": "Talon", "damage": "AD", "traits": ["Pick", "Early", "Roam"], "blind_safe": False},
     "Zed": {"ddragon": "Zed", "damage": "AD", "traits": ["Pick", "Splitpush"], "blind_safe": False},
+    "Locke": {"ddragon": "Locke", "damage": "AP", "traits": ["Dive", "Pick", "Skirmish"], "blind_safe": False},
+    "Kassadin": {"ddragon": "Kassadin", "damage": "AP", "traits": ["Scaling", "Dive", "Pick"], "blind_safe": False},
 
     # Bot / ADC
     "Jhin": {"ddragon": "Jhin", "damage": "AD", "traits": ["Pick", "Utility", "Poke"], "blind_safe": True},
