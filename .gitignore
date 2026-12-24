@@ -20,3 +20,4 @@ frontend/dist/
 # Starter dataset archives (do not commit Cloud9 GRID .zst files)
 *.zst
 *.jsonl.zst
+backend/.eval_cache/

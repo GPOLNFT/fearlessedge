@@ -59,7 +59,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 To keep every metric exact and transparent:
 - **Seeded Synthetic Demo Dataset (`backend/data/*.jsonl`):** **`8`** synthetic series totaling **`30`** synthetic games (`5+3+4+3+3+4+5+3`), strictly isolated inside `DEMO_STORE`.
 - **Official Catalog Search (`lol/series.csv`):** Searches **`745`** official LoL series records on demand via `GET /api/starter/series` and streams any selected archive (`<= 25 MB` compressed cap) into the caller's browser session.
-- **Real GRID Parser Stress Test Audit:** Verified locally against **`6`** real Bo3/Bo5 `.jsonl.zst` series (**`24`** pro games total) across LCS, LTA, LCK, and LEC feeds with `0` missing champions across `158` entries in `champion_meta.py`.
+- **Real GRID Parser & Empirical Backtest Audit:** Verified against **`36`** real `.jsonl.zst` series (**`58`** pro games, **`580`** player-game rows) across `Cloud9 Kia`, `Team Liquid Alienware`, and `FlyQuest` feeds with `0` parser failures and `0` missing champions across `159` entries in `champion_meta.py` (catching and adding `Riven` during audit). In strict causal replay (`26` `g >= 2` perspectives, zero future leakage), FearlessEdge Top-3 ban targets achieved **`69.2%` exact ban recall** (`18/26` vs `19.4%` random baseline) and **`96.2%` contested priority** (`25/26`), with full hits and misses published in [docs/EMPIRICAL_EVALUATION.md](docs/EMPIRICAL_EVALUATION.md).
 - **1-Click Cloud9 Live Bundle:** Streams **`2`** Cloud9 Kia starter series (`4` games vs Team Liquid Alienware + `3` games vs FlyQuest = **`7`** total real games in session; **`4` Games / `2` Series · `4` H2H** shown for the TL vs C9 matchup).
 
 ---
@@ -81,7 +81,7 @@ flowchart LR
 ## JetBrains Tooling Usage (PyCharm Pro, WebStorm & HTTP Client)
 
 FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfigurations/`:
-- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`14`** `pytest` cases.
+- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`15`** `pytest` cases.
 - **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `14` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
 - **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace; since the local Air CLI session is signed out, live Junie token allowances could not be verified and our build/test pipeline does not depend on Junie. All coding and verification ran deterministically via Antigravity agents, multi-model audits, PyCharm Pro, WebStorm, and GitHub Actions CI.

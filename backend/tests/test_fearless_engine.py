@@ -997,3 +997,25 @@ def test_stateless_grid_import_never_mutates_global_live_store(monkeypatch):
         assert len(LIVE_STORE.series_by_id) == 0
         assert client.get("/api/health").json()["live_series_loaded"] == 0
         assert client.get("/api/series?data_mode=live").json() == []
+
+
+def test_empirical_pro_series_evaluator_causal_metrics():
+    from pathlib import Path
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+
+    from eval_pro_series import evaluate_cohort
+
+    cohort = list(DEMO_STORE.series_by_id.values())
+    report = evaluate_cohort(cohort)
+    assert report["series_count"] == len(cohort)
+    assert report["games_count"] >= 20
+    assert report["unknown_champions_count"] == 0
+    assert report["ban_eval_perspectives"] > 0
+    assert 0.0 <= report["ban_hit_rate_pct"] <= 100.0
+    assert 0.0 <= report["contested_hit_rate_pct"] <= 100.0
+    assert "critical_or_high_total" in report["collapse_calibration"]
+

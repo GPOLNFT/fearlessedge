@@ -39,7 +39,7 @@ Rather than acting as another generic pick/ban tracker or past box-score viewer,
 - **Secondary Early-Game Macro View (`0-15m`):** Summarizes observed First Blood timing, Voidgrub vs. Dragon priority, and lane gold differences at 15 minutes, cleanly suppressing heuristic indices whenever sample size is under 3 games.
 
 #### How We Built It
-- **Backend (PyCharm Pro + FastAPI):** Deterministic Fearless rule engine (`158` champion metadata entries), Bayesian-smoothed comfort and pinch scoring, streaming Zstandard decompression for GRID `.jsonl.zst` feeds, Season 2026 Role Quest and coordinate-based role inference, and a **`14`-test `pytest` suite** verified with `.idea/runConfigurations/` and `backend/fearlessedge.http`.
+- **Backend (PyCharm Pro + FastAPI):** Deterministic Fearless rule engine (`159` champion metadata entries), Bayesian-smoothed comfort and pinch scoring, streaming Zstandard decompression for GRID `.jsonl.zst` feeds, Season 2026 Role Quest and coordinate-based role inference, a **`15`-test `pytest` suite** verified with `.idea/runConfigurations/` and `backend/fearlessedge.http`, and a **`36`-series / `58`-game causal empirical backtest** (`69.2%` Top-3 ban recall vs `19.4%` random; full hits & misses in [docs/EMPIRICAL_EVALUATION.md](https://github.com/GPOLNFT/fearlessedge/blob/main/docs/EMPIRICAL_EVALUATION.md)).
 - **Frontend (WebStorm + React + TypeScript):** Workstation UI built with Vite, responsive stage draft board with a real 30-second countdown timer, Data Dragon champion portraits, typographic team monograms, and a **`14`-test `vitest` suite**.
 - **JetBrains + Multi-AI Engineering Story (Bonus Track):** All stage-time calculations run deterministically at `$0` runtime AI cost. During development, **PyCharm Pro** and **WebStorm** handled implementation, IDE run configs, debugging, and test parity, while **Antigravity** agents plus independent **DeepSeek**, **ChatGPT**, and **OpenCode** reviews audited telemetry edge cases and session isolation ([AI_WORKFLOW_CASE_STUDY.md](https://github.com/GPOLNFT/fearlessedge/blob/main/AI_WORKFLOW_CASE_STUDY.md)).
 
@@ -67,7 +67,7 @@ Tournament-block multi-series aggregation from scrim feeds and customizable coac
 FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a shared Python/TypeScript engine locks prior-game picks under Hard or Soft rules, scores per-role comfort with Bayesian smoothing (`alpha=2.0`, `p0=0.50`) over real GRID `.jsonl.zst` telemetry (Season 2026 Role Quest + CS + early coordinate lane inference), and projects Game 1 to Game 5 pool collapse while clearly labeling every heuristic index vs. observed stat (`METHODOLOGY.md`).
 
 #### Tooling Explanation (JetBrains)
-- **PyCharm Pro:** FastAPI backend engineering, Zstandard `.jsonl.zst` parser & role-resolver debugging (`.idea/runConfigurations/FearlessEdge_Backend.xml`), `14/14` `pytest` execution, and endpoint testing with native JetBrains HTTP Client (`backend/fearlessedge.http`).
+- **PyCharm Pro:** FastAPI backend engineering, Zstandard `.jsonl.zst` parser & role-resolver debugging (`.idea/runConfigurations/FearlessEdge_Backend.xml`), `15/15` `pytest` execution, and endpoint testing with native JetBrains HTTP Client (`backend/fearlessedge.http`).
 - **WebStorm:** React + TypeScript UI implementation (`DraftWarRoom`, `PoolMatrixView`, `ScoutingDossierView`, `MacroView`, `GridHubView`), Vite dev server (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `14/14` `vitest` UI test execution (`.idea/runConfigurations/FearlessEdge_Vitest.xml`).
 - **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace (with agentic coding and verification executed cleanly via Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI).
 
@@ -77,7 +77,7 @@ FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a sh
 - [x] **Public Live Demo:** https://fearlessedge.vercel.app
 - [x] **Public GitHub Repo + MIT License:** https://github.com/GPOLNFT/fearlessedge
 - [x] **Official Starter `.jsonl.zst` Streaming Verified:** `Cloud9 Kia vs Team Liquid Alienware` (`3000374`) & `Cloud9 Kia vs FlyQuest` (`2754509`) cleanly parsed on demand
-- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`14/14` `pytest`, `14/14` `vitest`, `tsc -b && vite build`) verified green on GitHub Actions
+- [x] **CI & Local Suites Green:** `.github/workflows/ci.yml` (`15/15` `pytest`, `14/14` `vitest`, `tsc -b && vite build`) verified green on GitHub Actions
 - [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http` (`10/10` HTTP endpoints verified `200`)
 - [x] **Methodology & Bonus Case Study Ready:** [METHODOLOGY.md](METHODOLOGY.md) & [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
 - [x] **Devpost Account Authenticated:** Verified logged in as `GPOLNFT` on Devpost portal (deadline: `January 12, 2027 at 22:00 GMT+3`)

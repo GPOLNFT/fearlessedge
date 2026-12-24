@@ -56,6 +56,7 @@ FearlessEdge implements a single shared rule specification in `backend/app/draft
 
 ---
 
-## 6. Known Limitations
+## 6. Empirical Backtest & Known Limitations
+- **Causal Backtest ([docs/EMPIRICAL_EVALUATION.md](docs/EMPIRICAL_EVALUATION.md)):** Evaluated across **`36`** real GRID series (`58` games, `580` player rows, `0` parser failures, `0` missing champions across `159` entries). Across `26` strict causal `g >= 2` perspectives (no future-game leakage), Top-3 ban recommendations achieved **`69.2%` exact ban recall** (`18/26` vs `19.4%` random) and **`96.2%` contested priority** (`25/26`). On `g >= 3` role collapse (`40` role-game observations), `CRITICAL/HIGH` roles picked off-comfort **`80.0%`** (`20/25`) vs **`73.3%`** (`11/15`) for `MODERATE/LOW` roles, showing honest small-sample separation limitations.
 - Small-sample professional rosters (e.g., 1-3 series) produce `LOW` or `INSUFFICIENT` confidence badges and should be paired with analyst film review.
 - Spatial map coordinates fall back to deterministic lane-zone anchors when raw GRID event payloads omit `(x, y)` coordinates.

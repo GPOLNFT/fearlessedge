@@ -43,6 +43,7 @@ CHAMPION_META: Dict[str, ChampMeta] = {
     "Volibear": {"ddragon": "Volibear", "damage": "MIXED", "traits": ["Early", "Dive", "Frontline"], "blind_safe": False},
     "Shen": {"ddragon": "Shen", "damage": "AP", "traits": ["Global", "Frontline", "Peel"], "blind_safe": True},
     "Sett": {"ddragon": "Sett", "damage": "AD", "traits": ["Frontline", "Engage", "Skirmish"], "blind_safe": False},
+    "Riven": {"ddragon": "Riven", "damage": "AD", "traits": ["Skirmish", "Dive", "Splitpush"], "blind_safe": False},
     "Pantheon": {"ddragon": "Pantheon", "damage": "AD", "traits": ["Early", "Pick", "Global"], "blind_safe": True},
     "Swain": {"ddragon": "Swain", "damage": "AP", "traits": ["Teamfight", "Zone", "Frontline"], "blind_safe": False},
     "Vladimir": {"ddragon": "Vladimir", "damage": "AP", "traits": ["Scaling", "Teamfight"], "blind_safe": False},
