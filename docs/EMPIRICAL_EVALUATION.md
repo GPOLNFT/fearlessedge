@@ -214,3 +214,15 @@ Publishing both successful and missed recommendations (first examples emitted in
 | `2764758` | `G3` | BLUE — FlyQuest vs 100 Thieves | `Ashe`, `Elise`, `Jax` | `Ivern`, `Lillia`, `Cassiopeia`, `Nocturne`, `Urgot`, `Skarner` |
 
 In these misses, the actual bans include recurring meta-wide power bans (`Ivern`, `Skarner`, `Kalista`) that the current pinch-ranked Top-3 did not contain — the pattern that the causal meta-ban-frequency baseline captures and the current pinch ranking does not.
+
+---
+
+## 8. Pre-Registered Ban Re-Ranker Experiment (Not Accepted)
+
+To test whether expanding the candidate pool (`avail[:4]` union `K_META = 8` causal meta bans union prior-game series bans) and blending `meta_ban`, `repeat_ban`, and `own_comfort` could beat both the current engine and naive baselines, we ran a separate pre-registered shadow experiment on branch [`exp/ban-rerank`](https://github.com/GPOLNFT/fearlessedge/tree/exp/ban-rerank) without modifying `main` or `fearless_engine.py`:
+
+- **Pre-registration (`53689ed`) before any 2026 extraction:** `125`-config grid tuned on `all2025` only (`417` series, `1,144` games, `1,454` perspectives); locked weights `w_meta = 200, w_repeat = 30, w_own = 90` ([EXPERIMENT_BAN_RERANK_PREREG.md](https://github.com/GPOLNFT/fearlessedge/blob/exp/ban-rerank/docs/EXPERIMENT_BAN_RERANK_PREREG.md)).
+- **Single-shot `season2026` holdout (`133` series, `454` games, `474` perspectives):**
+  - Raw gains over the current engine: own-team recall `37.3% -> 66.0%` (`+28.7` pts, 95% CI `[22.7, 34.7]`), Top-1 own `16.0% -> 35.0%` (`+19.0`), any-ban `65.2% -> 93.7%`, `UNTOUCHED` `43.3% -> 13.2%`, and `MY_PICK` `14.5% -> 11.9%` (`OPP_PICK` absolute share fell `14.1% -> 12.0%`).
+  - **Why it was NOT accepted (`b014921`):** The pre-registered conditional left-up punish guardrail failed (`19.6% -> 32.4%`, `+12.8` pts, 95% CI `[9.4, 16.2]` vs required upper CI `< +3.0`), and the blend did not clear the statistical added-value gate over `meta_ban_freq_top3` (`+0.8` own-team, CI `[-3.1, 4.6]`) and `repeat_series_bans_top3` (`+1.3` own-team, CI `[-4.0, 6.7]`; `g >= 3` `-5.3`).
+- **Decision:** Rejected by our pre-registered rule; `exp/ban-rerank` remains unmerged for auditability and the live engine stays unchanged ([EXPERIMENT_BAN_RERANK_RESULT.md](https://github.com/GPOLNFT/fearlessedge/blob/exp/ban-rerank/docs/EXPERIMENT_BAN_RERANK_RESULT.md)).
