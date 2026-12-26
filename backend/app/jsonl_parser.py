@@ -359,18 +359,18 @@ def _decompress_zst_bytes(raw_bytes: bytes) -> str:
     return b"".join(chunks).decode("utf-8", errors="replace")
 
 
-def decode_jsonl_payload(raw_bytes: bytes) -> str:
+def decode_jsonl_payload(raw_bytes: bytes, *, max_input_bytes: int = MAX_UPLOAD_BYTES) -> str:
     """Safely decode raw .jsonl, .zip, or .jsonl.zst payloads into UTF-8 text with size guards."""
-    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+    if len(raw_bytes) > max_input_bytes:
         raise JsonlParseError(
-            f"Payload exceeds maximum allowed upload size ({MAX_UPLOAD_BYTES // (1024 * 1024)} MB)."
+            f"Payload exceeds maximum allowed upload size ({max_input_bytes // (1024 * 1024)} MB)."
         )
     if raw_bytes[:4] == ZSTD_MAGIC:
         return _decompress_zst_bytes(raw_bytes)
     if raw_bytes[:2] == b"PK":
         try:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-                infos = zf.infolist()
+                infos = [info for info in zf.infolist() if not info.is_dir()]
                 if not infos:
                     raise JsonlParseError("ZIP archive is empty.")
                 jsonl_infos = [i for i in infos if i.filename.lower().endswith(".jsonl")]
@@ -379,16 +379,53 @@ def decode_jsonl_payload(raw_bytes: bytes) -> str:
                     raise JsonlParseError(
                         f"Uncompressed archive entry exceeds {MAX_UNCOMPRESSED_BYTES // (1024 * 1024)} MB limit."
                     )
-                extracted = zf.read(target.filename)
-                if len(extracted) > MAX_UNCOMPRESSED_BYTES:
-                    raise JsonlParseError("Extracted JSONL exceeds safety limit.")
-                return extracted.decode("utf-8", errors="replace")
+                if target.flag_bits & 0x1:
+                    raise JsonlParseError("Encrypted ZIP archives are not supported.")
+                # Never trust the declared size alone: stream the entry with a hard byte cap so a
+                # forged ZIP header cannot force a multi-GB in-memory decompression (zip bomb).
+                extracted = bytearray()
+                with zf.open(target, "r") as reader:
+                    while True:
+                        chunk = reader.read(65536)
+                        if not chunk:
+                            break
+                        if len(extracted) + len(chunk) > MAX_UNCOMPRESSED_BYTES:
+                            raise JsonlParseError(
+                                f"Uncompressed archive entry exceeds {MAX_UNCOMPRESSED_BYTES // (1024 * 1024)} MB limit."
+                            )
+                        extracted.extend(chunk)
+                return bytes(extracted).decode("utf-8", errors="replace")
+        except JsonlParseError:
+            raise
         except zipfile.BadZipFile as exc:
             raise JsonlParseError("Corrupted ZIP archive.") from exc
+        except Exception as exc:
+            raise JsonlParseError("Unreadable or unsupported ZIP archive.") from exc
     return raw_bytes.decode("utf-8", errors="replace")
 
 
 def parse_grid_jsonl_lines(
+    lines: Iterable[str],
+    source_file: Optional[str] = None,
+    *,
+    is_synthetic: bool = False,
+    data_source: str = "Uploaded GRID JSONL",
+) -> ParsedSeries:
+    """Parse GRID Series Events JSONL into a ParsedSeries, mapping malformed field types to JsonlParseError."""
+    try:
+        return _parse_grid_jsonl_lines_impl(
+            lines,
+            source_file=source_file,
+            is_synthetic=is_synthetic,
+            data_source=data_source,
+        )
+    except JsonlParseError:
+        raise
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError) as exc:
+        raise JsonlParseError("Malformed GRID JSONL field types or structure.") from exc
+
+
+def _parse_grid_jsonl_lines_impl(
     lines: Iterable[str],
     source_file: Optional[str] = None,
     *,

@@ -554,6 +554,7 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
       {statusMsg && (
         <div
           className="alert-banner"
+          role="status"
           style={{
             background: "var(--emerald-soft)",
             borderColor: "rgba(16,185,129,0.4)",
@@ -563,7 +564,11 @@ export const GridHubView: React.FC<GridHubViewProps> = ({
           {statusMsg}
         </div>
       )}
-      {errorMsg && <div className="alert-banner">{errorMsg}</div>}
+      {errorMsg && (
+        <div className="alert-banner" role="alert">
+          {errorMsg}
+        </div>
+      )}
 
       {gridResults.length > 0 && (
         <div className="panel">

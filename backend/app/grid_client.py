@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from .jsonl_parser import decode_jsonl_payload, parse_grid_jsonl_lines
+from .jsonl_parser import JsonlParseError, decode_jsonl_payload, parse_grid_jsonl_lines
 from .models import ParsedSeries
 
 DEFAULT_CENTRAL_DATA_URL = os.getenv(
@@ -289,9 +289,12 @@ class GridClient:
             if list_resp.status_code >= 400:
                 raise GridApiError(f"GRID File Download list error (HTTP {list_resp.status_code}).")
             try:
-                files = list_resp.json().get("files", [])
+                list_payload = list_resp.json()
             except ValueError as exc:
                 raise GridApiError("GRID File Download list returned invalid JSON.") from exc
+            if not isinstance(list_payload, dict):
+                raise GridApiError("GRID File Download list returned unexpected payload type.")
+            files = list_payload.get("files", [])
             if not isinstance(files, list) or not files:
                 raise GridApiError(f"No GRID event files found for series '{clean_id}'.")
             jsonl_file = next(
@@ -313,13 +316,18 @@ class GridClient:
         if resp.status_code >= 400:
             raise GridApiError(f"GRID File Download returned HTTP {resp.status_code}.")
 
-        text = decode_jsonl_payload(resp.content)
-        parsed = parse_grid_jsonl_lines(
-            text.splitlines(),
-            source_file=f"grid_{clean_id}.jsonl",
-            is_synthetic=False,
-            data_source=f"Official GRID File Download API (series {clean_id})",
-        )
+        try:
+            text = decode_jsonl_payload(resp.content)
+            parsed = parse_grid_jsonl_lines(
+                text.splitlines(),
+                source_file=f"grid_{clean_id}.jsonl",
+                is_synthetic=False,
+                data_source=f"Official GRID File Download API (series {clean_id})",
+            )
+        except JsonlParseError as exc:
+            raise GridApiError(
+                f"GRID downloaded archive for series '{clean_id}' could not be parsed: {exc}"
+            ) from exc
         if parsed.series_id == "unknown-series":
             parsed.series_id = clean_id
         return parsed

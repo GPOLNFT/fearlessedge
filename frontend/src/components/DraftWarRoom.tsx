@@ -126,19 +126,17 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
   const onTimeoutRef = useRef(onTimeoutAction);
   onTimeoutRef.current = onTimeoutAction;
 
+  // Reset the 30s clock only when the draft step or game changes — pausing must freeze the remaining time.
   useEffect(() => {
     setSecondsLeft(STAGE_SECONDS);
     timeoutFiredStepRef.current = null;
-    if (timerRunning && activeStep < 20) {
-      deadlineMsRef.current = Date.now() + STAGE_SECONDS * 1000;
-    } else {
-      deadlineMsRef.current = null;
-    }
-  }, [activeStep, currentGameNumber, timerRunning]);
+    deadlineMsRef.current =
+      timerRunning && activeStep < 20 ? Date.now() + STAGE_SECONDS * 1000 : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStep, currentGameNumber]);
 
   useEffect(() => {
     if (!timerRunning || activeStep >= 20) {
-      deadlineMsRef.current = null;
       return;
     }
     if (deadlineMsRef.current === null) {
@@ -161,25 +159,30 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
         syncClock();
       }
     };
+    syncClock();
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [timerRunning, activeStep, secondsLeft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerRunning, activeStep]);
 
   const handleToggleTimer = () => {
-    setTimerRunning((prev) => {
-      const next = !prev;
-      if (next) {
-        const baseSec = secondsLeft > 0 ? secondsLeft : STAGE_SECONDS;
-        deadlineMsRef.current = Date.now() + baseSec * 1000;
-      } else {
-        deadlineMsRef.current = null;
-      }
-      return next;
-    });
+    if (timerRunning) {
+      deadlineMsRef.current = null;
+      setTimerRunning(false);
+      return;
+    }
+    const restartExpiredClock = secondsLeft <= 0;
+    const baseSec = restartExpiredClock ? STAGE_SECONDS : secondsLeft;
+    deadlineMsRef.current = Date.now() + baseSec * 1000;
+    if (restartExpiredClock) {
+      setSecondsLeft(STAGE_SECONDS);
+      timeoutFiredStepRef.current = null;
+    }
+    setTimerRunning(true);
   };
 
   const blueTeamId = mySide === "BLUE" ? simResult.my_team_id : simResult.opponent_team_id;

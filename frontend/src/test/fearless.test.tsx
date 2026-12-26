@@ -233,6 +233,51 @@ describe("DraftWarRoom 30s Stage Timer", () => {
     });
     expect(onTimeout).toHaveBeenCalledTimes(1);
   });
+
+  it("freezes remaining time on pause and resumes from the remaining seconds", () => {
+    const onTimeout = vi.fn();
+    render(
+      <DraftWarRoom
+        simResult={MOCK_SIM}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={onTimeout}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Start 30s Clock/i }));
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("20s");
+
+    fireEvent.click(screen.getByRole("button", { name: /Pause 30s Clock/i }));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("20s");
+
+    fireEvent.click(screen.getByRole("button", { name: /Start 30s Clock/i }));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("15s");
+
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+    expect(screen.getByTestId("stage-timer")).toHaveTextContent("0s");
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("App Data Modes & Empty Live State", () => {
@@ -325,6 +370,43 @@ describe("App Data Modes & Empty Live State", () => {
     expect(expandBtn).toBeInTheDocument();
     fireEvent.click(expandBtn);
     expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeInTheDocument();
+  });
+
+  it("ignores a stale DEMO teams response after switching to LIVE", async () => {
+    sessionStorage.clear();
+    let resolveDemoTeams: ((response: Response) => void) | undefined;
+    const demoTeamsPromise = new Promise<Response>((resolve) => {
+      resolveDemoTeams = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/teams?data_mode=demo")) {
+        return demoTeamsPromise;
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(<App />);
+    await waitFor(() => expect(resolveDemoTeams).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: /LIVE GRID DATA/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("data-mode-banner")).toHaveTextContent("LIVE GRID / UPLOADED DATA");
+      expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
+    });
+
+    const staleDemoTeams = [
+      { team_id: "C9", team_name: "Cloud9", region: "LTA", games_played: 8, series_played: 4, win_rate_pct: 62.5, roster: {}, data_mode: "demo", is_synthetic: true },
+      { team_id: "TL", team_name: "Team Liquid", region: "LTA", games_played: 8, series_played: 4, win_rate_pct: 50, roster: {}, data_mode: "demo", is_synthetic: true },
+    ];
+    await act(async () => {
+      resolveDemoTeams?.(new Response(JSON.stringify(staleDemoTeams), { status: 200 }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByTestId("data-mode-banner")).toHaveTextContent("LIVE GRID / UPLOADED DATA");
+    expect(screen.getByText(/No Live GRID or Uploaded JSONL Data Loaded/i)).toBeInTheDocument();
   });
 
   it("supports drag-and-drop upload of multiple .jsonl.zst files in GridHubView", async () => {

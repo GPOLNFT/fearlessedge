@@ -95,6 +95,8 @@ export const App: React.FC = () => {
   const [liveSeriesCache, setLiveSeriesCache] = useState<ParsedSeries[]>(() => readCachedLiveSeries());
   const liveSeriesRef = useRef<ParsedSeries[]>(liveSeriesCache);
   liveSeriesRef.current = liveSeriesCache;
+  // Monotonic token so slow DEMO/LIVE responses can never overwrite the active data mode.
+  const loadRequestSeqRef = useRef(0);
 
   const [myTeamId, setMyTeamId] = useState<string>("C9");
   const [oppTeamId, setOppTeamId] = useState<string>("TL");
@@ -156,6 +158,8 @@ export const App: React.FC = () => {
 
   const loadModeData = useCallback(
     async (targetMode: DataMode, overrideLiveCache?: ParsedSeries[]) => {
+      const requestSeq = ++loadRequestSeqRef.current;
+      const isStale = () => loadRequestSeqRef.current !== requestSeq;
       setSimResult(null);
       setDossier(null);
       setMyMacro(null);
@@ -185,6 +189,7 @@ export const App: React.FC = () => {
             api.listSeries(targetMode),
           ]);
         }
+        if (isStale()) return;
         setTeams(tList);
         setSeriesList(sList);
         setError(null);
@@ -206,6 +211,7 @@ export const App: React.FC = () => {
           clearCurrentGameDraft();
         }
       } catch (err) {
+        if (isStale()) return;
         // Clear previous mode teams/series so Demo teams never linger in failed LIVE state
         setTeams([]);
         setSeriesList([]);
@@ -220,6 +226,10 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void loadModeData(dataMode);
+    // Invalidate any in-flight mode load on unmount or mode change.
+    return () => {
+      loadRequestSeqRef.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataMode]);
 
@@ -617,8 +627,9 @@ export const App: React.FC = () => {
               {drawerMatchupOpen && (
                 <div className="side-drawer-body">
                   <div className="field">
-                    <label>My Team</label>
+                    <label htmlFor="fe-my-team">My Team</label>
                     <select
+                      id="fe-my-team"
                       value={myTeamId}
                       onChange={(e) => {
                         const next = e.target.value;
@@ -637,8 +648,9 @@ export const App: React.FC = () => {
                   </div>
 
                   <div className="field">
-                    <label>Opponent Team</label>
+                    <label htmlFor="fe-opp-team">Opponent Team</label>
                     <select
+                      id="fe-opp-team"
                       value={oppTeamId}
                       onChange={(e) => {
                         const next = e.target.value;
@@ -846,6 +858,7 @@ export const App: React.FC = () => {
             <button
               className="icon-btn mobile-menu-btn"
               onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open tools sidebar"
               title="Open tools sidebar"
             >
               <Menu size={16} />
@@ -926,7 +939,11 @@ export const App: React.FC = () => {
           </div>
         </header>
 
-        {error && <div className="alert-banner">{error}</div>}
+        {error && (
+          <div className="alert-banner" role="alert">
+            {error}
+          </div>
+        )}
         {dataMode === "live" && cacheNotice && (
           <div className="alert-banner warn" role="status">
             {cacheNotice}

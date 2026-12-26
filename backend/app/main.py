@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import logging
 import os
 import re
 import time
@@ -50,6 +51,8 @@ from .models import (
     TeamSummary,
 )
 from .seed_sample_jsonl import seed_all_sample_jsonl
+
+logger = logging.getLogger(__name__)
 
 STARTER_GITHUB_BASE = "https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/lol"
 STARTER_CSV_URL = f"{STARTER_GITHUB_BASE}/series.csv"
@@ -402,17 +405,23 @@ async def _fetch_starter_archive(client: httpx.AsyncClient, fname: str) -> Parse
 
     raw = b"".join(chunks)
     try:
-        text = decode_jsonl_payload(raw)
+        text = decode_jsonl_payload(raw, max_input_bytes=MAX_COMPRESSED_STARTER_BYTES)
         parsed = parse_grid_jsonl_lines(
             text.splitlines(),
             source_file=fname,
             is_synthetic=False,
             data_source=f"Official Cloud9 Starter GitHub ({fname})",
         )
-    except (JsonlParseError, ValueError, RuntimeError) as exc:
+    except JsonlParseError as exc:
         raise HTTPException(
             status_code=502,
             detail=f"Corrupt or invalid starter archive '{fname}': {exc}",
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected failure parsing starter archive %s", fname)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Corrupt or invalid starter archive '{fname}'.",
         ) from exc
     if not parsed.games:
         raise HTTPException(
@@ -573,7 +582,11 @@ async def upload_jsonl(file: UploadFile = File(...)) -> ParsedSeries:
     except JsonlParseError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid JSONL payload: {exc}") from exc
+        logger.exception("Unexpected failure parsing uploaded JSONL '%s'", filename)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid JSONL payload '{filename}': malformed GRID series-event structure.",
+        ) from exc
 
     if not parsed.games:
         raise HTTPException(
@@ -686,11 +699,19 @@ if FRONTEND_DIST.exists():
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+    dist_root = FRONTEND_DIST.resolve()
+
     @app.get("/{full_path:path}")
     def serve_spa(full_path: str):
-        if full_path.startswith("api/"):
+        if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="API route not found")
-        target = FRONTEND_DIST / full_path
+        # Resolve before serving and reject any path that escapes the built SPA directory
+        # (blocks encoded ../ traversal against uvicorn/Render/local deployments).
+        try:
+            target = (dist_root / full_path).resolve()
+            target.relative_to(dist_root)
+        except (ValueError, OSError):
+            raise HTTPException(status_code=404, detail="Not found")
         if target.is_file():
             return FileResponse(target)
-        return FileResponse(FRONTEND_DIST / "index.html")
+        return FileResponse(dist_root / "index.html")

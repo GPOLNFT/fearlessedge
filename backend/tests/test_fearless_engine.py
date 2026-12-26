@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import io
+import json
+import struct
+import zipfile
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -55,6 +60,115 @@ def test_jsonl_parser_and_malformed_guards():
 
     with pytest.raises(JsonlParseError):
         decode_jsonl_payload(b"x" * (10 * 1024 * 1024 + 5))
+
+
+def test_spa_traversal_and_api_root_blocked():
+    with TestClient(app) as client:
+        for path in (
+            "/..%2F..%2FREADME.md",
+            "/%2E%2E%2F%2E%2E%2FREADME.md",
+            "/..%2F..%2Fbackend%2Frequirements.txt",
+            "/assets/..%2F..%2FREADME.md",
+        ):
+            resp = client.get(path)
+            assert resp.status_code == 404, path
+            assert "FearlessEdge CI" not in resp.text
+        assert client.get("/api").status_code == 404
+        spa = client.get("/matchup/C9/TL")
+        assert spa.status_code == 200
+        assert "FearlessEdge" in spa.text
+
+
+def test_zip_streaming_limit_and_archive_error_handling(monkeypatch):
+    from app import jsonl_parser
+
+    payload = "\n".join(
+        json.dumps({"seriesId": "zip-bomb-test", "events": [{"type": "tournament-started-series"}]})
+        for _ in range(20)
+    ).encode("utf-8")
+
+    def build_zip(data: bytes, declared_size: int | None = None) -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("events.jsonl", data)
+        raw = bytearray(buf.getvalue())
+        if declared_size is not None:
+            # Forge the uncompressed-size field in both local and central headers.
+            lh = raw.find(b"PK\x03\x04")
+            cd = raw.find(b"PK\x01\x02")
+            raw[lh + 22 : lh + 26] = struct.pack("<I", declared_size)
+            raw[cd + 24 : cd + 28] = struct.pack("<I", declared_size)
+        return bytes(raw)
+
+    valid_zip = build_zip(payload)
+    assert "zip-bomb-test" in decode_jsonl_payload(valid_zip)
+
+    monkeypatch.setattr(jsonl_parser, "MAX_UNCOMPRESSED_BYTES", 64)
+    with pytest.raises(JsonlParseError, match="exceeds"):
+        decode_jsonl_payload(valid_zip)
+
+    # A ZIP entry that lies about its small header size must still be rejected within the cap.
+    forged = build_zip(payload, declared_size=1)
+    with pytest.raises(JsonlParseError):
+        decode_jsonl_payload(forged)
+
+    with pytest.raises(JsonlParseError):
+        decode_jsonl_payload(b"PK\x03\x04garbage")
+
+    directory_only = io.BytesIO()
+    with zipfile.ZipFile(directory_only, "w") as zf:
+        zf.writestr("folder/", "")
+    with pytest.raises(JsonlParseError, match="empty"):
+        decode_jsonl_payload(directory_only.getvalue())
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"seriesId": "s", "events": [{"type": "player-game-stats", "gameNumber": "abc", "playerName": "X"}]},
+        {"seriesId": "s", "events": [{"type": "player-killed-player", "gameNumber": 1, "killer": "A", "victim": "B", "assists": 5}]},
+        {"seriesId": "s", "events": [{"type": "game-ended", "gameNumber": 1, "durationSec": "abc"}]},
+    ],
+)
+def test_malformed_field_types_raise_jsonl_parse_error(record):
+    with pytest.raises(JsonlParseError) as exc_info:
+        parse_grid_jsonl_lines([json.dumps(record)])
+    assert "invalid literal" not in str(exc_info.value)
+    assert "not iterable" not in str(exc_info.value)
+
+
+def test_upload_jsonl_hides_internal_parser_details():
+    bad_record = {
+        "seriesId": "s",
+        "events": [{"type": "player-killed-player", "gameNumber": 1, "killer": "A", "victim": "B", "assists": 5}],
+    }
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/upload-jsonl",
+            files={"file": ("bad.jsonl", json.dumps(bad_record).encode("utf-8"), "application/json")},
+        )
+    assert resp.status_code == 400
+    detail = resp.json()["detail"]
+    assert "not iterable" not in detail
+    assert "Traceback" not in detail
+    assert "Malformed GRID JSONL" in detail
+
+
+def test_grid_import_maps_malformed_archive_to_502(monkeypatch):
+    monkeypatch.setenv("GRID_API_KEY", "test-key")
+
+    class _BadArchiveResponse:
+        status_code = 200
+        content = b'{"seriesId":"bad-grid","events":[{"type":"player-killed-player","gameNumber":1,"assists":5}]}'
+
+    async def _fake_request(self, *args, **kwargs):
+        return _BadArchiveResponse()
+
+    monkeypatch.setattr(GridClient, "_request_with_retry", _fake_request)
+    with TestClient(app) as client:
+        resp = client.post("/api/grid/import", json={"series_id": "bad-grid"})
+    assert resp.status_code == 502
+    assert "could not be parsed" in resp.json()["detail"]
 
 
 def test_hard_vs_soft_fearless_rules_and_edge_cases():
