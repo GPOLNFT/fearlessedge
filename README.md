@@ -49,8 +49,8 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Pool Matrix:** ![Pool Matrix](docs/screenshots/02-pool-matrix.png)
 - **G1-G5 Dossier:** ![G1-G5 Dossier](docs/screenshots/03-g1-g5-dossier.png)
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
-- **PyCharm Pro (`fearlessedge.http` + pytest run; screenshot captured at the earlier `14/14`, current suite is `15/15`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
-- **WebStorm (`14/14 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
+- **PyCharm Pro (`fearlessedge.http` + pytest run; screenshot captured at the earlier `14/14`, current suite is `22/22`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
+- **WebStorm (`14/14 vitest` at screenshot capture time; current suite is `16/16` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
 
 ---
 
@@ -81,8 +81,8 @@ flowchart LR
 ## JetBrains Tooling Usage (PyCharm Pro, WebStorm & HTTP Client)
 
 FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfigurations/`:
-- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`15`** `pytest` cases.
-- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `14` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
+- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`22`** `pytest` cases.
+- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `16` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
 - **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace; since the local Air CLI session is signed out, live Junie token allowances could not be verified and our build/test pipeline does not depend on Junie. All coding and verification ran deterministically via Antigravity agents, multi-model audits, PyCharm Pro, WebStorm, and GitHub Actions CI.
 
@@ -110,8 +110,19 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`. API docs are also live at `/docs` and `/openapi.json`.  
 Run all checks:
-- Backend: `cd backend && pytest -v` (`15 passed`)
-- Frontend: `cd frontend && npm test && npm run build` (`14 passed`, clean `tsc -b && vite build`)
+- Backend: `cd backend && pytest -v` (`22 passed`)
+- Frontend: `cd frontend && npm test && npm run build` (`16 passed`, clean `tsc -b && vite build`)
+
+---
+
+## Reliability & Security Hardening (Latest Audit)
+
+- **SPA route containment:** Catch-all SPA paths are resolved and confined to `frontend/dist`; encoded `../` traversal attempts (including Windows backslash variants) and unknown `/api` routes return `404` instead of leaking repository files.
+- **Archive safety:** ZIP uploads stream selected entries with a hard decompressed-byte cap instead of trusting the header's declared size, and encrypted, corrupt, or empty archives return clean `400` errors. `.jsonl.zst` decompression retains its `10 MB` upload / `80 MB` uncompressed / `25 MB` starter-archive caps.
+- **Parser & upload error hygiene:** Malformed field types (non-numeric `gameNumber`, `durationSec`, `sequenceNumber`, non-iterable `assists`, etc.) and unexpected GRID API archive failures return clean `400` / `502` responses without leaking exception internals.
+- **Frontend mode & clock correctness:** DEMO/LIVE mode loads use a monotonic request token so slow stale responses cannot overwrite the active mode; the 30-second Draft clock now freezes remaining time on pause and resumes from the remaining seconds.
+- **Accessibility:** Team selects are explicitly labeled, status/error banners expose `role="status"` / `role="alert"`, and the mobile sidebar trigger has an accessible name.
+- **Regression coverage:** Backend `22` pytest cases and frontend `16` Vitest cases cover SPA traversal, forged-size ZIP archives, malformed uploads, stale DEMO response after switching to LIVE, and timer pause/resume behavior.
 
 ---
 
