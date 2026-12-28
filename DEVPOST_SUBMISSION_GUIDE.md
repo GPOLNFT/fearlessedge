@@ -69,7 +69,7 @@ FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a sh
 #### Tooling Explanation (JetBrains)
 - **PyCharm Pro:** FastAPI backend engineering, Zstandard `.jsonl.zst` parser & role-resolver debugging (`.idea/runConfigurations/FearlessEdge_Backend.xml`), `22/22` `pytest` execution, and endpoint testing with native JetBrains HTTP Client (`backend/fearlessedge.http`).
 - **WebStorm:** React + TypeScript UI implementation (`DraftWarRoom`, `PoolMatrixView`, `ScoutingDossierView`, `MacroView`, `GridHubView`), Vite dev server (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `16/16` `vitest` UI test execution (`.idea/runConfigurations/FearlessEdge_Vitest.xml`).
-- **JetBrains Air + Junie (`air 3.2.0` / PyCharm Agent Sessions):** Verified live on the project workspace (`GPT-6.1 Terra` via JetBrains AI after `IJAI-9224` / `#9468978` resolution, captured in `docs/screenshots/07-jetbrains-air-junie.png`), alongside deterministic Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI.
+- **JetBrains Air CLI (`air 3.2.0`) + Junie (PyCharm Agent Sessions):** Verified live on the project workspace (`GPT-6.1 Terra` via JetBrains AI after JetBrains Support fixed our license `HTTP 477` block; support case `#9468978`, YouTrack `IJAI-9224`, captured in `docs/screenshots/07-jetbrains-air-junie.png`), alongside deterministic Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI.
 
 ---
 

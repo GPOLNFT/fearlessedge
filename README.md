@@ -51,7 +51,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
 - **PyCharm Pro (`22/22 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
 - **WebStorm (`14/14 vitest` at screenshot capture time; current suite is `16/16` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
-- **JetBrains Air + Junie (`GPT-6.1 Terra` live in PyCharm 2026.3.1):** ![JetBrains Air and Junie](docs/screenshots/07-jetbrains-air-junie.png)
+- **JetBrains AI + Junie (PyCharm 2026.3.1 Agent Sessions; `GPT-6.1 Terra`):** ![JetBrains Air and Junie](docs/screenshots/07-jetbrains-air-junie.png)
 
 ---
 
@@ -85,7 +85,7 @@ FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfig
 - **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`22`** `pytest` cases.
 - **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `16` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
-- **JetBrains Air + Junie (`air 3.2.0` / PyCharm Agent Sessions):** Installed and verified live on the workspace (`GPT-6.1 Terra` via JetBrains AI after JetBrains Support resolved our promo-license `HTTP 477` issue tracked under `IJAI-9224` / `#9468978`, captured in [07-jetbrains-air-junie.png](docs/screenshots/07-jetbrains-air-junie.png)). Core engineering, multi-model audits, and CI remain 100% deterministic and reproducible across Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions.
+- **JetBrains Air CLI (`air 3.2.0`) + Junie (PyCharm Agent Sessions):** Verified live on the workspace (`GPT-6.1 Terra` via JetBrains AI after JetBrains Support fixed our license `HTTP 477` block; support case `#9468978`, YouTrack `IJAI-9224`, captured in [07-jetbrains-air-junie.png](docs/screenshots/07-jetbrains-air-junie.png)). Core engineering, multi-model audits, and CI remain deterministic and reproducible across Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions.
 
 ---
 
