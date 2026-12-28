@@ -69,7 +69,7 @@ FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a sh
 #### Tooling Explanation (JetBrains)
 - **PyCharm Pro:** FastAPI backend engineering, Zstandard `.jsonl.zst` parser & role-resolver debugging (`.idea/runConfigurations/FearlessEdge_Backend.xml`), `22/22` `pytest` execution, and endpoint testing with native JetBrains HTTP Client (`backend/fearlessedge.http`).
 - **WebStorm:** React + TypeScript UI implementation (`DraftWarRoom`, `PoolMatrixView`, `ScoutingDossierView`, `MacroView`, `GridHubView`), Vite dev server (`.idea/runConfigurations/FearlessEdge_Frontend.xml`), and `16/16` `vitest` UI test execution (`.idea/runConfigurations/FearlessEdge_Vitest.xml`).
-- **JetBrains Air (`air 3.2.0`):** Installed locally on the project workspace (with agentic coding and verification executed cleanly via Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI).
+- **JetBrains Air + Junie (`air 3.2.0` / PyCharm Agent Sessions):** Verified live on the project workspace (`GPT-6.1 Terra` via JetBrains AI after `IJAI-9224` / `#9468978` resolution, captured in `docs/screenshots/07-jetbrains-air-junie.png`), alongside deterministic Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions CI.
 
 ---
 
@@ -81,6 +81,6 @@ FearlessEdge keeps draft computation deterministic at `$0` runtime AI cost: a sh
 - [x] **JetBrains Tooling Ready:** Active in **PyCharm Pro**, **WebStorm**, `.idea/runConfigurations/`, and `backend/fearlessedge.http` (`10/10` HTTP endpoints verified `200`)
 - [x] **Methodology & Bonus Case Study Ready:** [METHODOLOGY.md](METHODOLOGY.md) & [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
 - [x] **Devpost Account Authenticated:** Verified logged in as `GPOLNFT` on Devpost portal (deadline: `January 12, 2027 at 22:00 GMT+3`)
-- [x] **Devpost Screenshot Gallery:** `docs/screenshots/01..04` + PyCharm (`05-pycharm-pytest-http.jpg`, `14/14 pytest` at capture time + `fearlessedge.http`) & WebStorm (`06-webstorm-vitest.jpg`, `14/14 vitest` at capture time) ready in `docs/screenshots/` (`22/22` and `16/16` current suite; screenshots may be refreshed after a narrated walkthrough)
+- [x] **Devpost Screenshot Gallery:** `docs/screenshots/01..04` + PyCharm (`05-pycharm-pytest-http.jpg`, `22/22 pytest` + `fearlessedge.http`), WebStorm (`06-webstorm-vitest.jpg`, `14/14 vitest` at capture time; `16/16` current suite), & JetBrains Air + Junie (`07-jetbrains-air-junie.png`) ready in `docs/screenshots/`
 - [ ] **YouTube Demo Video (< 2m30s, Public or Unlisted):** Narrate `Game 1 -> Game 5` walkthrough with [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md) using VoiceBox voice #2, upload, and paste link into `README.md` + Devpost
 - [ ] **Final Submit on Devpost** before January 12, 2027 (22:00 GMT+3)
