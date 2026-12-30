@@ -240,6 +240,11 @@ def build_counterfactual_decision(
             flex_delta = 6.0 if opp_flex.tier in ("VERIFIED_PLAYER_FLEX", "TEAM_OBSERVED_FLEX") else 0.0
             survival_delta = 5.0 if (tightest_opp and tightest_opp.role == rec.target_role and tightest_opp.remaining_comfort_champions <= 3) else 0.0
             utility = round(base_util + flex_delta + survival_delta, 1)
+            breakdown = {
+                "base_priority": round(base_util, 1),
+                "flex_modifier": round(flex_delta, 1),
+                "survival_modifier": round(survival_delta, 1),
+            }
 
             opp_impact = (
                 f"Opponent open comfort {opp_total_comfort}->{opp_after} "
@@ -266,7 +271,14 @@ def build_counterfactual_decision(
             future_lock_weight = future_games * 4.0 if fearless_mode == "hard" else future_games * 1.5
             blind_bonus = 6.0 if (is_early_pick and cmeta["blind_safe"]) else (-4.0 if (is_early_pick and not cmeta["blind_safe"]) else 0.0)
             deny_bonus = 8.0 if opp_locked_out else 0.0
-            utility = round((rec.priority_score if rec.priority_score is not None else rec.pinch_score) + blind_bonus + deny_bonus + future_lock_weight, 1)
+            base_pick_util = rec.priority_score if rec.priority_score is not None else rec.pinch_score
+            utility = round(base_pick_util + blind_bonus + deny_bonus + future_lock_weight, 1)
+            breakdown = {
+                "base_pick_priority": round(base_pick_util, 1),
+                "blind_order_modifier": round(blind_bonus, 1),
+                "hard_deny_modifier": round(deny_bonus, 1),
+                "series_lock_modifier": round(future_lock_weight, 1),
+            }
 
             opp_impact = (
                 f"Hard Fearless denies {rec.champion} from opponent {opp_pair[0]} for this game + {future_games} future game(s)."
@@ -308,6 +320,7 @@ def build_counterfactual_decision(
             uncertainty_note="; ".join(uncertainties) if uncertainties else "Adequate historical sample.",
             confidence=rec.confidence,
             why_chosen_or_rejected="",
+            utility_breakdown=breakdown,
         )
         simulated.append((utility, alt))
 

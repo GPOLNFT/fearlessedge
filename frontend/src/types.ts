@@ -234,6 +234,7 @@ export interface CounterfactualAlternative {
   uncertainty_note: string;
   confidence: ConfidenceLevel;
   why_chosen_or_rejected: string;
+  utility_breakdown?: Record<string, number>;
 }
 
 export interface CounterfactualDecision {

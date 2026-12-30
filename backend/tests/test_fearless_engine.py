@@ -1314,3 +1314,6 @@ def test_sprint2_counterfactual_decision_and_flex_tiers():
     assert res["flex_tiers"]["unknown_tier"] == "SINGLE_ROLE_OR_INSUFFICIENT"
     assert res["composition_uncertainty"]["has_uncertainty"] is True
     assert res["demo_live_isolated"] is True
+    assert res["invariants"]["breakdown_sum_matches_utility"] is True
+    assert res["invariants"]["hard_exceeds_soft_lock"] is True
+    assert sum(ban_rec["utility_breakdown"].values()) > 0

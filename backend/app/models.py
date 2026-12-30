@@ -302,6 +302,7 @@ class CounterfactualAlternative(BaseModel):
     uncertainty_note: str
     confidence: ConfidenceLevel = "LOW"
     why_chosen_or_rejected: str = ""
+    utility_breakdown: Dict[str, float] = Field(default_factory=dict)
 
 
 class CounterfactualDecision(BaseModel):

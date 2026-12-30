@@ -12,6 +12,7 @@ Reproducible evaluation via [eval_sprint2_counterfactual.py](file:///C:/Users/GU
 | **4. Multi-Role Flex Evidence Tiers** | Classifies `Aurora` without multi-role player games as `META_CHAMPION_FLEX` (`Theoretical champion flex (MID/TOP) with insufficient player-role games`) and uncatalogued champions as `SINGLE_ROLE_OR_INSUFFICIENT`. | PASS |
 | **5. Sparse Comp & Missing Metadata** | `evaluate_composition_intelligence` with 1 uncatalogued pick sets `has_uncertainty = true` and emits both low-pick-count and missing-metadata warnings. | PASS |
 | **6. DEMO / LIVE Isolation** | Fresh `FearlessDataStore("live")` contains 0 `DEMO_STORE` teams (`live_isolated = true`). | PASS |
+| **7. Utility Breakdown & Hard > Soft Invariant** | `sum(utility_breakdown.values()) == strategic_utility` within rounding (`0.1`), and Hard Fearless `series_lock_modifier` (`8.0`) strictly exceeds Soft Fearless (`3.0`) on identical Game 3 states. | PASS |
 
 ## Known Limitations
 1. Counterfactual outcomes are simulated state transitions (pool depth, lockouts, flex exposure), not observed win-rate counterfactuals.

@@ -799,6 +799,14 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>
                     {simResult.counterfactual_decision.recommended.action} {simResult.counterfactual_decision.recommended.champion} ({simResult.counterfactual_decision.recommended.target_role})
                   </div>
+                  {simResult.counterfactual_decision.recommended.utility_breakdown &&
+                    Object.keys(simResult.counterfactual_decision.recommended.utility_breakdown).length > 0 && (
+                      <div className="mono" style={{ fontSize: 10, color: "var(--c9-cyan)", marginTop: 2 }}>
+                        {Object.entries(simResult.counterfactual_decision.recommended.utility_breakdown)
+                          .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v >= 0 ? "+" : ""}${v.toFixed(1)}`)
+                          .join(" | ")}
+                      </div>
+                    )}
                   <div style={{ marginTop: 2 }}>
                     <strong>Opp:</strong> {simResult.counterfactual_decision.recommended.opponent_impact}
                   </div>

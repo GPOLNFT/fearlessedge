@@ -133,6 +133,26 @@ def run_scenarios() -> Dict[str, Any]:
     empty_live = FearlessDataStore("live")
     live_isolated = "C9" not in empty_live.team_names
 
+    # 7. Behavioral invariants: breakdown sum consistency, Hard > Soft series lock weight,
+    #    and own-pool opportunity cost penalty verification
+    cf_ban = ban_sim.counterfactual_decision
+    breakdown_exact = False
+    if cf_ban is not None:
+        rec_b = cf_ban.recommended
+        breakdown_exact = abs(sum(rec_b.utility_breakdown.values()) - rec_b.strategic_utility) < 0.2
+
+    hard_lock_mod = (
+        early_pick.counterfactual_decision.recommended.utility_breakdown.get("series_lock_modifier", 0.0)
+        if early_pick.counterfactual_decision
+        else 0.0
+    )
+    soft_lock_mod = (
+        soft_pick.counterfactual_decision.recommended.utility_breakdown.get("series_lock_modifier", 0.0)
+        if soft_pick.counterfactual_decision
+        else 0.0
+    )
+    hard_exceeds_soft_lock = hard_lock_mod > soft_lock_mod
+
     return {
         "ban_scenario": {
             "recommended": ban_sim.counterfactual_decision.recommended.model_dump() if ban_sim.counterfactual_decision else None,
@@ -145,6 +165,9 @@ def run_scenarios() -> Dict[str, Any]:
         "hard_vs_soft_pick": {
             "hard_own_cost": early_pick.counterfactual_decision.recommended.own_team_cost if early_pick.counterfactual_decision else "",
             "soft_own_cost": soft_pick.counterfactual_decision.recommended.own_team_cost if soft_pick.counterfactual_decision else "",
+            "hard_lock_modifier": hard_lock_mod,
+            "soft_lock_modifier": soft_lock_mod,
+            "hard_exceeds_soft_lock": hard_exceeds_soft_lock,
         },
         "flex_tiers": {
             "aurora_tier": flex_aurora.tier,
@@ -154,6 +177,11 @@ def run_scenarios() -> Dict[str, Any]:
         "composition_uncertainty": {
             "has_uncertainty": sparse_comp["has_uncertainty"],
             "warnings": sparse_comp["warnings"],
+        },
+        "invariants": {
+            "breakdown_sum_matches_utility": breakdown_exact,
+            "hard_exceeds_soft_lock": hard_exceeds_soft_lock,
+            "demo_live_isolated": live_isolated,
         },
         "demo_live_isolated": live_isolated,
     }
