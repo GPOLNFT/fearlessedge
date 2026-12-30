@@ -1223,3 +1223,68 @@ def test_adaptive_draft_signals_and_counterfactual_outputs():
         for r in res_pick.draft_step_advice.recommendations
     )
     assert all(r.champion not in locked_names for r in res_pick.draft_step_advice.recommendations)
+
+
+def test_series_cluster_bootstrap_reproducible():
+    from pathlib import Path
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+
+    from audit_sprint1_1 import series_cluster_bootstrap
+
+    # Build 8 synthetic series with correlated perspectives inside each series
+    per_series = {}
+    for i in range(8):
+        rec_a = {
+            "adaptive_full__top1_any": 1.0,
+            "adaptive_full__top3_any": 1.0,
+            "adaptive_full__top1_own": 0.5 if i % 2 == 0 else 1.0,
+            "adaptive_full__top3_own": 1.0,
+            "adaptive_full__ndcg3": 0.8,
+            "adaptive_full__untouched": 0.0,
+            "adaptive_full__my_pick": 0.0,
+            "repeat_ban__top1_any": 0.0,
+            "repeat_ban__top3_any": 1.0,
+            "repeat_ban__top1_own": 0.0,
+            "repeat_ban__top3_own": 0.0,
+            "repeat_ban__ndcg3": 0.4,
+            "repeat_ban__untouched": 0.3,
+            "repeat_ban__my_pick": 0.0,
+            "meta_ban__top1_any": 0.0,
+            "meta_ban__top3_any": 0.5,
+            "meta_ban__top1_own": 0.0,
+            "meta_ban__top3_own": 0.0,
+            "meta_ban__ndcg3": 0.3,
+            "meta_ban__untouched": 0.4,
+            "meta_ban__my_pick": 0.0,
+            "old_engine__top1_any": 0.0,
+            "old_engine__top3_any": 0.0,
+            "old_engine__top1_own": 0.0,
+            "old_engine__top3_own": 0.0,
+            "old_engine__ndcg3": 0.1,
+            "old_engine__untouched": 0.6,
+            "old_engine__my_pick": 0.3,
+            "adaptive_no_pinch__top1_any": 0.5,
+            "adaptive_no_pinch__top3_any": 1.0,
+            "adaptive_no_pinch__top1_own": 0.5,
+            "adaptive_no_pinch__top3_own": 1.0,
+            "adaptive_no_pinch__ndcg3": 0.7,
+            "adaptive_no_pinch__untouched": 0.1,
+            "adaptive_no_pinch__my_pick": 0.0,
+        }
+        per_series[f"s-{i}"] = [rec_a, dict(rec_a)]
+
+    b1 = series_cluster_bootstrap(per_series, n_boot=500, seed=20261231)
+    b2 = series_cluster_bootstrap(per_series, n_boot=500, seed=20261231)
+    assert b1 == b2
+    assert b1["n_series"] == 8
+    assert b1["n_perspectives"] == 16
+    diff_top1 = b1["paired_diffs"]["adaptive_full_vs_repeat_ban"]["top1_any"]
+    assert diff_top1["diff"] == 100.0
+    assert diff_top1["excludes_zero"] is True
+    diff_top3 = b1["paired_diffs"]["adaptive_full_vs_repeat_ban"]["top3_any"]
+    assert diff_top3["diff"] == 0.0
+    assert diff_top3["excludes_zero"] is False
