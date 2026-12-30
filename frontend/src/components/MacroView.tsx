@@ -257,11 +257,19 @@ export const MacroView: React.FC<MacroViewProps> = ({ myMacro, oppMacro }) => {
             <div style={{ fontWeight: 700, color: "var(--text-primary)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
               <Info size={13} /> Calculation Definitions (Observed vs Heuristic)
             </div>
-            {Object.entries(oppMacro.calculation_notes).map(([k, desc]) => (
-              <div key={k} style={{ marginBottom: 2 }}>
-                <code style={{ color: "var(--c9-cyan)" }}>{k}</code>: {desc}
-              </div>
-            ))}
+            {Object.entries(oppMacro.calculation_notes).map(([k, desc]) => {
+              const labelMap: Record<string, string> = {
+                first_blood_rate_pct: "First Blood %",
+                voidgrub_over_dragon_priority_pct: "Voidgrub Priority %",
+                early_aggression_index: "Aggression Index",
+                pressure_index: "Lane Pressure Index",
+              };
+              return (
+                <div key={k} style={{ marginBottom: 2 }}>
+                  <strong style={{ color: "var(--c9-cyan)" }}>{labelMap[k] || k}</strong>: {desc}
+                </div>
+              );
+            })}
           </div>
         </div>
 

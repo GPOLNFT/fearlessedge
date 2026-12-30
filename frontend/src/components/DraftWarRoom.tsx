@@ -10,6 +10,7 @@ import {
 } from "../types";
 import { ChampAvatar, getChampSplashUrl } from "./ChampAvatar";
 import { RoleIcon } from "./RoleIcon";
+import { formatTeamTag } from "../utils/teamTag";
 
 interface DraftWarRoomProps {
   simResult: FearlessSimulationResponse;
@@ -62,7 +63,7 @@ const CompMeter: React.FC<{ label: string; comp: CompAnalysis; accent: string }>
         ["Wave", comp.waveclear_score],
       ].map(([k, val]) => (
         <div key={String(k)}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginBottom: 3 }}>
             <span style={{ color: "var(--text-muted)" }}>{k}</span>
             <span className="mono">{val}%</span>
           </div>
@@ -328,7 +329,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
           <div className="stage-side blue">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span className="team-crest blue">{blueTeamId}</span>
+                <span className="team-crest blue">{formatTeamTag(blueTeamId, blueTeamLabel)}</span>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: "#bfdbfe" }}>
                     {blueTeamLabel}
@@ -525,7 +526,8 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                               ? `Strips ${rec.comfort_share_removed_pct}% of ${rec.target_player}'s pool`
                               : `Top ${rec.target_role} fit for ${rec.target_player}`}{" "}
                             <span className="mono" style={{ color: "var(--text-muted)" }}>
-                              · {rec.sample_size}G, {rec.smoothed_win_rate}% WR
+                              · {rec.sample_size}G, {rec.smoothed_win_rate}%{" "}
+                              {rec.sample_size < 3 ? "Bay. WR" : "WR"}
                             </span>
                           </div>
                         </div>
@@ -773,6 +775,8 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 color: "var(--text-muted)",
                 display: "flex",
                 justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
               }}
             >
               <span>Zero AI credits · Instant stage solver</span>
@@ -784,7 +788,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
           <div className="stage-side red">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span className="team-crest red">{redTeamId}</span>
+                <span className="team-crest red">{formatTeamTag(redTeamId, redTeamLabel)}</span>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: "#fecdd3" }}>
                     {redTeamLabel}

@@ -3,6 +3,7 @@ import { Ban, CheckCircle2, Lock, Shield, Users, Zap } from "lucide-react";
 import { FearlessSimulationResponse, Role } from "../types";
 import { ChampAvatar } from "./ChampAvatar";
 import { RoleIcon } from "./RoleIcon";
+import { formatTeamTag } from "../utils/teamTag";
 
 interface PoolMatrixViewProps {
   simResult: FearlessSimulationResponse | null;
@@ -292,7 +293,7 @@ export const PoolMatrixView: React.FC<PoolMatrixViewProps> = ({
           <div className="panel-header">
             <h3 className="panel-title">
               <CheckCircle2 size={15} color="var(--emerald)" />
-              Flex Denials ({myTeamId})
+              Flex Denials ({formatTeamTag(myTeamId, simResult.my_team_name)})
             </h3>
           </div>
           {simResult.pick_denial_recommendations.map((rec) => (

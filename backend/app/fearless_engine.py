@@ -921,11 +921,12 @@ def simulate_fearless_draft(
                 f"Removes {share_removed:.1f}% of remaining {opp_pool.role} comfort; "
                 f"comfort picks drop {opp_pool.remaining_comfort_champions} -> {new_comfort_left}."
             )
+            n_rem = opp_pool.remaining_comfort_champions
             reason = (
                 f"Targets {opp_pool.player_name}'s {opp_pool.role} pool ({entry.games}G, {entry.raw_win_rate}% WR)"
                 + (
-                    f" — forces off-comfort (only {opp_pool.remaining_comfort_champions} comfort picks left)."
-                    if opp_pool.remaining_comfort_champions <= 3
+                    f" — forces off-comfort (only {n_rem} comfort {'pick' if n_rem == 1 else 'picks'} left)."
+                    if n_rem <= 3
                     else "."
                 )
             )
@@ -1050,7 +1051,8 @@ def simulate_fearless_draft(
         opponent_duos=opponent_duos,
     )
     if flex_threats:
-        how_to_win = [*how_to_win[:2], f"Flex Radar: {flex_threats[0].summary}"][:3]
+        ft = flex_threats[0]
+        how_to_win = [*how_to_win[:2], f"Flex Radar: Respect {ft.champion} ({'/'.join(ft.possible_roles)}) flex threat."][:3]
 
     opp_games, opp_series = store.count_team_matches(req.opponent_team_id)
     my_games, my_series = store.count_team_matches(req.my_team_id)
@@ -1445,7 +1447,8 @@ def generate_scouting_dossier(
                 )
                 if opp_candidate:
                     locked_so_far.add(normalize_champ_key(opp_candidate))
-                    assumed_picks.append(f"{opp_macro.team_id}: {opp_candidate}")
+                    opp_tag = opp_macro.team_name.split("(")[0].strip() if opp_macro.team_id.isdigit() else opp_macro.team_id
+                    assumed_picks.append(f"{opp_tag}: {opp_candidate}")
                 if req.fearless_mode == "hard":
                     my_candidate = next(
                         (
@@ -1457,7 +1460,8 @@ def generate_scouting_dossier(
                     )
                     if my_candidate:
                         locked_so_far.add(normalize_champ_key(my_candidate))
-                        assumed_picks.append(f"{my_macro.team_id}: {my_candidate}")
+                        my_tag = my_macro.team_name.split("(")[0].strip() if my_macro.team_id.isdigit() else my_macro.team_id
+                        assumed_picks.append(f"{my_tag}: {my_candidate}")
 
             rem_entries = [
                 c for c in avail_champs if normalize_champ_key(c.champion) not in locked_so_far
@@ -1497,10 +1501,12 @@ def generate_scouting_dossier(
             )
         )
 
+    proj_start = min(max_games, req.current_game_number + 1)
+    proj_range = f"G{proj_start}" if proj_start == max_games else f"G{proj_start}–G{max_games}"
     assumptions = [
         f"Fearless Mode: {req.fearless_mode.upper()} Fearless ({'both teams lock picked champions' if req.fearless_mode == 'hard' else 'each team locks only its own prior picks'}).",
         f"Observed baseline: Games 1–{req.current_game_number} reflect supplied prior drafts and {opp_macro.games_analyzed} historical matches.",
-        f"Projected games (G{min(max_games, req.current_game_number + 1)}–G{max_games}): assume opponent selects their highest-comfort remaining champion per role"
+        f"Projected games ({proj_range}): assume opponent selects their highest-comfort remaining champion per role"
         + (" and your team denies/picks its top remaining champion in Hard Fearless." if req.fearless_mode == "hard" else "."),
         "Forecasts do not model stage bans, flex swaps, or patch shifts — treat projected games as directional stress tests.",
     ]
