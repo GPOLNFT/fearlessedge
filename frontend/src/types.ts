@@ -221,6 +221,31 @@ export interface FearlessSimulationRequest {
   live_series?: ParsedSeries[];
 }
 
+export interface CounterfactualAlternative {
+  action: "BAN" | "PICK";
+  champion: string;
+  target_role: Role;
+  strategic_utility: number;
+  opponent_impact: string;
+  own_team_cost: string;
+  flex_impact: string;
+  future_series_impact: string;
+  evidence_summary: string;
+  uncertainty_note: string;
+  confidence: ConfidenceLevel;
+  why_chosen_or_rejected: string;
+}
+
+export interface CounterfactualDecision {
+  step_index: number;
+  turn_label: string;
+  recommended: CounterfactualAlternative;
+  alternatives: CounterfactualAlternative[];
+  decision_summary: string;
+  my_comp_uncertainty: boolean;
+  basis: EvidenceBasis;
+}
+
 export interface FearlessSimulationResponse {
   provenance: DataProvenance;
   my_team_id: string;
@@ -246,6 +271,7 @@ export interface FearlessSimulationResponse {
   draft_edge?: DraftEdgeSummary | null;
   how_to_win_insights?: string[];
   flex_threats?: FlexThreat[];
+  counterfactual_decision?: CounterfactualDecision | null;
 }
 
 export interface RoleCollapsePoint {

@@ -1288,3 +1288,29 @@ def test_series_cluster_bootstrap_reproducible():
     diff_top3 = b1["paired_diffs"]["adaptive_full_vs_repeat_ban"]["top3_any"]
     assert diff_top3["diff"] == 0.0
     assert diff_top3["excludes_zero"] is False
+
+
+def test_sprint2_counterfactual_decision_and_flex_tiers():
+    from pathlib import Path
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+
+    from eval_sprint2_counterfactual import run_scenarios
+
+    res = run_scenarios()
+    ban_rec = res["ban_scenario"]["recommended"]
+    assert ban_rec is not None
+    assert ban_rec["action"] == "BAN"
+    assert res["ban_scenario"]["alternatives_count"] == 2
+    assert "Opponent open comfort" in ban_rec["opponent_impact"] or "Denies contested" in ban_rec["opponent_impact"]
+    assert "Early blind-safe priority" in res["early_vs_late_pick"]["early_future_note"]
+    assert "Late-phase targeted pick" in res["early_vs_late_pick"]["late_future_note"]
+    assert "Hard Fearless" in res["hard_vs_soft_pick"]["hard_own_cost"]
+    assert "Soft Fearless" in res["hard_vs_soft_pick"]["soft_own_cost"]
+    assert res["flex_tiers"]["aurora_tier"] == "META_CHAMPION_FLEX"
+    assert res["flex_tiers"]["unknown_tier"] == "SINGLE_ROLE_OR_INSUFFICIENT"
+    assert res["composition_uncertainty"]["has_uncertainty"] is True
+    assert res["demo_live_isolated"] is True

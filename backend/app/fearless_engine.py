@@ -13,6 +13,7 @@ from .adaptive_draft import (
     rank_adaptive_picks,
 )
 from .champion_meta import analyze_comp, get_champ_flex_roles, get_champ_meta
+from .counterfactual_engine import build_counterfactual_decision
 from .draft_rules import (
     COMPETITIVE_DRAFT_ORDER,
     compute_fearless_locks,
@@ -1113,6 +1114,24 @@ def simulate_fearless_draft(
         ),
     )
 
+    my_picks_cur = req.current_blue_picks if req.my_side_current_game == "BLUE" else req.current_red_picks
+    opp_picks_cur = req.current_red_picks if req.my_side_current_game == "BLUE" else req.current_blue_picks
+    counterfactual = build_counterfactual_decision(
+        step_index=req.active_draft_step,
+        my_side=req.my_side_current_game,
+        series_format=req.series_format,
+        fearless_mode=req.fearless_mode,
+        current_game_number=req.current_game_number,
+        ban_recs=ban_recs,
+        step_advice=step_advice,
+        my_pools=my_pools,
+        opp_pools=opponent_pools,
+        my_filled_roles=my_filled_roles,
+        opp_filled_roles=opp_filled_roles,
+        my_picks=my_picks_cur,
+        opp_picks=opp_picks_cur,
+    )
+
     return FearlessSimulationResponse(
         provenance=provenance,
         my_team_id=req.my_team_id,
@@ -1138,6 +1157,7 @@ def simulate_fearless_draft(
         draft_edge=draft_edge,
         how_to_win_insights=how_to_win,
         flex_threats=flex_threats,
+        counterfactual_decision=counterfactual,
     )
 
 

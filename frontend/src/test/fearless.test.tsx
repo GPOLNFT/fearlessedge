@@ -1239,4 +1239,67 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText(/CRITICAL \(28\.6%\)/i)).toBeInTheDocument();
     expect(screen.getByText(/LOCKED G3/i)).toBeInTheDocument();
   });
+
+  it("renders Counterfactual Decision panel and alternatives in DraftWarRoom", () => {
+    const cfSim: FearlessSimulationResponse = {
+      ...MOCK_SIM,
+      counterfactual_decision: {
+        step_index: 0,
+        turn_label: "Ban Phase 1 · Blue Ban 1",
+        recommended: {
+          action: "BAN",
+          champion: "Nautilus",
+          target_role: "SUP",
+          strategic_utility: 216.9,
+          opponent_impact: "Opponent open comfort 5->4 (SUP share -29.4%).",
+          own_team_cost: "Zero comfort loss to your open roles (own comfort stays 26).",
+          flex_impact: "Single-role profile.",
+          future_series_impact: "1-game ban only; preserves Nautilus for G4+.",
+          evidence_summary: "3G · 1W-2L",
+          uncertainty_note: "Low sample (3G)",
+          confidence: "LOW",
+          why_chosen_or_rejected: "Highest strategic utility (216.9).",
+        },
+        alternatives: [
+          {
+            action: "BAN",
+            champion: "Sejuani",
+            target_role: "JGL",
+            strategic_utility: 198.4,
+            opponent_impact: "Opponent open comfort 5->4.",
+            own_team_cost: "Moderate own-pool cost.",
+            flex_impact: "Team observed flex.",
+            future_series_impact: "1-game ban only.",
+            evidence_summary: "4G · 2W-2L",
+            uncertainty_note: "Adequate sample.",
+            confidence: "MEDIUM",
+            why_chosen_or_rejected: "Rejected (-18.5 utility vs Nautilus).",
+          },
+        ],
+        decision_summary: "Recommend BAN Nautilus over Sejuani.",
+        my_comp_uncertainty: true,
+        basis: "heuristic",
+      },
+    };
+    render(
+      <DraftWarRoom
+        simResult={cfSim}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={0}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/COUNTERFACTUAL DECISION/i)).toBeInTheDocument();
+    expect(screen.getByText(/ALTERNATIVES COMPARED/i)).toBeInTheDocument();
+    expect(screen.getByText(/Zero comfort loss to your open roles/i)).toBeInTheDocument();
+  });
 });

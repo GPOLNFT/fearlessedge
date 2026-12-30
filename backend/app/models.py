@@ -289,6 +289,31 @@ class StarterFilesLoadRequest(BaseModel):
     filenames: List[str] = Field(min_length=1, max_length=4)
 
 
+class CounterfactualAlternative(BaseModel):
+    action: Literal["BAN", "PICK"]
+    champion: str
+    target_role: Role
+    strategic_utility: float
+    opponent_impact: str
+    own_team_cost: str
+    flex_impact: str
+    future_series_impact: str
+    evidence_summary: str
+    uncertainty_note: str
+    confidence: ConfidenceLevel = "LOW"
+    why_chosen_or_rejected: str = ""
+
+
+class CounterfactualDecision(BaseModel):
+    step_index: int
+    turn_label: str
+    recommended: CounterfactualAlternative
+    alternatives: List[CounterfactualAlternative] = Field(default_factory=list)
+    decision_summary: str
+    my_comp_uncertainty: bool = False
+    basis: EvidenceBasis = "heuristic"
+
+
 class FearlessSimulationResponse(BaseModel):
     provenance: DataProvenance
     my_team_id: str
@@ -314,6 +339,7 @@ class FearlessSimulationResponse(BaseModel):
     draft_edge: Optional[DraftEdgeSummary] = None
     how_to_win_insights: List[str] = Field(default_factory=list)
     flex_threats: List[FlexThreat] = Field(default_factory=list)
+    counterfactual_decision: Optional[CounterfactualDecision] = None
 
 
 class RoleCollapsePoint(BaseModel):

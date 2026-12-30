@@ -774,6 +774,58 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                   ))}
                 </div>
               )}
+
+              {simResult.counterfactual_decision && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: "8px 10px",
+                    borderRadius: 9,
+                    borderLeft: "3px solid var(--emerald)",
+                    background: "rgba(16, 185, 129, 0.06)",
+                    fontSize: 11,
+                    color: "var(--text-secondary)",
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <strong style={{ color: "var(--emerald)", letterSpacing: "0.04em", fontSize: 10.5 }}>
+                      COUNTERFACTUAL DECISION
+                    </strong>
+                    <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                      Utility {simResult.counterfactual_decision.recommended.strategic_utility.toFixed(1)} ({simResult.counterfactual_decision.recommended.confidence})
+                    </span>
+                  </div>
+                  <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>
+                    {simResult.counterfactual_decision.recommended.action} {simResult.counterfactual_decision.recommended.champion} ({simResult.counterfactual_decision.recommended.target_role})
+                  </div>
+                  <div style={{ marginTop: 2 }}>
+                    <strong>Opp:</strong> {simResult.counterfactual_decision.recommended.opponent_impact}
+                  </div>
+                  <div>
+                    <strong>Own Cost:</strong> {simResult.counterfactual_decision.recommended.own_team_cost}
+                  </div>
+                  <div>
+                    <strong>Series:</strong> {simResult.counterfactual_decision.recommended.future_series_impact}
+                  </div>
+                  <div style={{ color: "var(--text-muted)", marginTop: 2 }}>
+                    {simResult.counterfactual_decision.recommended.why_chosen_or_rejected} ({simResult.counterfactual_decision.recommended.uncertainty_note})
+                  </div>
+                  {simResult.counterfactual_decision.alternatives.length > 0 && (
+                    <div style={{ marginTop: 5, paddingTop: 5, borderTop: "1px solid var(--border)" }}>
+                      <strong style={{ fontSize: 10, color: "var(--text-muted)" }}>ALTERNATIVES COMPARED:</strong>
+                      {simResult.counterfactual_decision.alternatives.slice(0, 2).map((alt) => (
+                        <div key={`${alt.action}-${alt.champion}`} style={{ marginTop: 2, fontSize: 10.5 }}>
+                          <strong>
+                            {alt.action} {alt.champion}
+                          </strong>{" "}
+                          <span className="mono">({alt.strategic_utility.toFixed(1)})</span>: {alt.why_chosen_or_rejected}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div
