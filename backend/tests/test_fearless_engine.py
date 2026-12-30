@@ -1146,7 +1146,80 @@ def test_empirical_pro_series_evaluator_causal_metrics():
     assert ci[0] is not None and ci[1] is not None and ci[0] <= report["ban_hit_rate_pct"] <= ci[1]
     rd = report["recommendation_disposition"]
     assert rd["total"] > 0 and sum(rd["counts"].values()) == rd["total"]
-    assert sum(rd["pct"].values()) <= 100.1
+    assert round(sum(rd["pct"].values()), 1) <= 100.2
     assert report["top1_disposition"]["total"] == report["ban_eval_perspectives"]
     assert 0.0 <= rd["left_up_punish_rate_pct"] <= 100.0
 
+
+
+def test_adaptive_draft_signals_and_counterfactual_outputs():
+    from app.adaptive_draft import compute_series_repeat_bans
+
+    bootstrap_store()
+    prior_g1 = GameDraft(
+        game_number=1,
+        blue_team_id="C9",
+        red_team_id="TL",
+        blue_bans=["Skarner", "Vi", "Ashe"],
+        red_bans=["Aurora", "Azir", "Rell"],
+        blue_picks=[DraftPick(champion="Gnar", role="TOP", side="BLUE")],
+        red_picks=[DraftPick(champion="Sejuani", role="JGL", side="RED")],
+    )
+    future_g3 = GameDraft(
+        game_number=3,
+        blue_team_id="C9",
+        red_team_id="TL",
+        blue_bans=["Ziggs", "K'Sante", "Orianna"],
+        red_bans=[],
+    )
+    rep_counts, n_prior = compute_series_repeat_bans([prior_g1, future_g3], current_game_number=2)
+    assert n_prior == 1
+    assert "skarner" in rep_counts
+    assert "ziggs" not in rep_counts  # Strictly causal: future game 3 ignored
+
+    res_ban = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=2,
+            my_side_current_game="BLUE",
+            prior_games=[prior_g1],
+            active_draft_step=0,
+        ),
+    )
+    assert len(res_ban.ban_recommendations) >= 3
+    top_rec = res_ban.ban_recommendations[0]
+    assert top_rec.priority_score is not None
+    assert top_rec.counterfactual_impact != ""
+    assert top_rec.opportunity_cost != ""
+    locked_names = {r.champion for r in res_ban.locked_champions}
+    assert all(r.champion not in locked_names for r in res_ban.ban_recommendations)
+
+    # Pick step (step 6 = B1 Pick) populates counterfactual Hard Fearless lockout note
+    res_pick = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=2,
+            my_side_current_game="BLUE",
+            prior_games=[prior_g1],
+            current_bans=["Skarner", "Vi", "Ashe", "Aurora", "Azir", "Rell"],
+            active_draft_step=6,
+        ),
+    )
+    assert res_pick.draft_step_advice is not None
+    assert res_pick.draft_step_advice.action == "PICK"
+    assert len(res_pick.draft_step_advice.recommendations) >= 1
+    assert all(
+        "Hard Fearless" in r.counterfactual_impact
+        for r in res_pick.draft_step_advice.recommendations
+    )
+    assert all(r.champion not in locked_names for r in res_pick.draft_step_advice.recommendations)

@@ -126,6 +126,9 @@ export interface BanRecommendation {
   sample_size: number;
   confidence: ConfidenceLevel;
   basis: EvidenceBasis;
+  priority_score?: number | null;
+  opportunity_cost?: string;
+  counterfactual_impact?: string;
 }
 
 export interface CompAnalysis {

@@ -158,6 +158,9 @@ class BanRecommendation(BaseModel):
     sample_size: int = 0
     confidence: ConfidenceLevel = "LOW"
     basis: EvidenceBasis = "heuristic"
+    priority_score: Optional[float] = None
+    opportunity_cost: str = ""
+    counterfactual_impact: str = ""
 
 
 class CompAnalysis(BaseModel):

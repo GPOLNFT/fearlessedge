@@ -5,6 +5,13 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Dict, List, Literal, Optional, Set, Tuple
 
+from .adaptive_draft import (
+    CausalMetaStats,
+    compute_causal_meta_stats,
+    compute_series_repeat_bans,
+    rank_adaptive_bans,
+    rank_adaptive_picks,
+)
 from .champion_meta import analyze_comp, get_champ_flex_roles, get_champ_meta
 from .draft_rules import (
     COMPETITIVE_DRAFT_ORDER,
@@ -453,6 +460,10 @@ def _build_step_advice(
     opp_filled_roles: Set[Role],
     my_comp: CompAnalysis,
     opp_comp: CompAnalysis,
+    meta_stats: Optional[CausalMetaStats] = None,
+    fearless_mode: FearlessMode = "hard",
+    series_format: SeriesFormat = "Bo5",
+    current_game_number: int = 1,
 ) -> DraftStepAdvice:
     if step_index >= len(COMPETITIVE_DRAFT_ORDER):
         return DraftStepAdvice(
@@ -530,56 +541,60 @@ def _build_step_advice(
 
     # PICK turn
     target_pools = my_pools if is_my_turn else opp_pools
+    other_pools = opp_pools if is_my_turn else my_pools
     filled_roles = my_filled_roles if is_my_turn else opp_filled_roles
+    other_filled_roles = opp_filled_roles if is_my_turn else my_filled_roles
     comp = my_comp if is_my_turn else opp_comp
-    need_ap = comp.picks_count >= 2 and comp.ap_count == 0
-    need_engage = comp.picks_count >= 2 and comp.engage_score == 0
+    eff_meta = meta_stats or CausalMetaStats({}, {}, 0, 0, 0)
 
+    ranked_picks = rank_adaptive_picks(
+        target_pools=target_pools,
+        other_pools=other_pools,
+        filled_roles=filled_roles,
+        other_filled_roles=other_filled_roles,
+        comp=comp,
+        meta_stats=eff_meta,
+        fearless_mode=fearless_mode,
+        series_format=series_format,
+        current_game_number=current_game_number,
+    )
     pick_recs: List[BanRecommendation] = []
-    for pool in target_pools:
-        if pool.role in filled_roles:
-            continue
-        avail = [c for c in pool.champions if c.status == "AVAILABLE"]
-        if not avail:
-            continue
-        for idx, c in enumerate(avail[:3]):
-            synergy_bonus = 0.0
-            notes: List[str] = []
-            if need_ap and c.damage_type == "AP":
-                synergy_bonus += 14.0
-                notes.append("addresses AP damage gap")
-            if need_engage and "Engage" in c.traits:
-                synergy_bonus += 12.0
-                notes.append("adds hard Engage")
-            if c.blind_safe and comp.picks_count < 3:
-                synergy_bonus += 6.0
-                notes.append("blind-safe")
-
-            score = round(c.comfort_score + synergy_bonus, 1)
-            note_str = f" · {', '.join(notes)}" if notes else ""
-            alts = [alt.champion for alt in avail if alt.champion != c.champion][:3]
-            pick_recs.append(
-                BanRecommendation(
-                    action="PICK",
-                    champion=c.champion,
-                    ddragon=c.ddragon,
-                    target_role=pool.role,
-                    target_player=pool.player_name,
-                    comfort_score=c.comfort_score,
-                    smoothed_win_rate=c.smoothed_win_rate,
-                    games_played=c.games,
-                    comfort_share_removed_pct=0.0,
-                    pinch_score=score,
-                    reason=f"Recommended {pool.role} pick for {pool.player_name}{note_str}.",
-                    evidence_summary=f"{c.games}G · {c.wins}W-{c.games - c.wins}L ({c.raw_win_rate}% raw WR) · {c.avg_kda} KDA · last {c.last_played_date}",
-                    pool_impact=f"Locks {c.champion} for remaining series games; preserves {max(0, pool.remaining_champions - 1)} alternatives.",
-                    alternatives=alts,
-                    sample_size=c.games,
-                    confidence=_confidence_from_games(c.games),
-                    basis="heuristic" if notes else "statistical",
-                )
+    for cand in ranked_picks:
+        notes = list(cand["notes"])  # type: ignore[arg-type]
+        note_str = f" · {', '.join(notes)}" if notes else ""
+        games_n = int(cand["games"])  # type: ignore[arg-type]
+        wins_n = int(cand["wins"])  # type: ignore[arg-type]
+        rem_champs = int(cand["remaining_champions"])  # type: ignore[arg-type]
+        champ_name = str(cand["champion"])
+        role_val: Role = cand["role"]  # type: ignore[assignment]
+        player_val = str(cand["player"])
+        pick_recs.append(
+            BanRecommendation(
+                action="PICK",
+                champion=champ_name,
+                ddragon=str(cand["ddragon"]),
+                target_role=role_val,
+                target_player=player_val,
+                comfort_score=float(cand["comfort_score"]),  # type: ignore[arg-type]
+                smoothed_win_rate=float(cand["smoothed_win_rate"]),  # type: ignore[arg-type]
+                games_played=games_n,
+                comfort_share_removed_pct=0.0,
+                pinch_score=float(cand["score"]),  # type: ignore[arg-type]
+                priority_score=float(cand["score"]),  # type: ignore[arg-type]
+                reason=f"Recommended {role_val} pick for {player_val}{note_str}.",
+                evidence_summary=f"{games_n}G · {wins_n}W-{games_n - wins_n}L ({cand['raw_win_rate']}% raw WR) · {cand['avg_kda']} KDA · last {cand['last_played_date']}",
+                pool_impact=f"Locks {champ_name} for remaining series games; preserves {max(0, rem_champs - 1)} alternatives.",
+                counterfactual_impact=(
+                    f"Hard Fearless locks {champ_name} for both teams across remaining games."
+                    if fearless_mode == "hard"
+                    else f"Soft Fearless locks {champ_name} only for your future games."
+                ),
+                alternatives=list(cand["alternatives"]),  # type: ignore[arg-type]
+                sample_size=games_n,
+                confidence=_confidence_from_games(games_n),
+                basis=cand["basis"],  # type: ignore[assignment]
             )
-    pick_recs.sort(key=lambda r: r.pinch_score, reverse=True)
+        )
     return DraftStepAdvice(
         step_index=step_index,
         phase=phase,
@@ -887,6 +902,67 @@ def simulate_fearless_draft(
 
     pick_denial_recs: List[BanRecommendation] = []
 
+    meta_stats = compute_causal_meta_stats(list(store.series_by_id.values()))
+    repeat_ban_counts, n_prior_series_games = compute_series_repeat_bans(
+        req.prior_games, req.current_game_number
+    )
+    champ_display_names: Dict[str, str] = {}
+    for s in store.series_by_id.values():
+        for g in s.games:
+            for b in g.blue_bans + g.red_bans:
+                ck = normalize_champ_key(b)
+                if ck and ck not in champ_display_names:
+                    champ_display_names[ck] = b
+            for p in g.blue_picks + g.red_picks:
+                ck = normalize_champ_key(p.champion)
+                if ck and ck not in champ_display_names:
+                    champ_display_names[ck] = p.champion
+    for pg in req.prior_games:
+        for b in pg.blue_bans + pg.red_bans:
+            ck = normalize_champ_key(b)
+            if ck and ck not in champ_display_names:
+                champ_display_names[ck] = b
+
+    unavailable_keys = set(opp_locked_games.keys()) | current_bans_set | current_picks_set
+    adaptive_ban_cands = rank_adaptive_bans(
+        opponent_pools=opponent_pools,
+        opp_filled_roles=opp_filled_roles,
+        my_available_by_champ=my_available_by_champ,
+        meta_stats=meta_stats,
+        repeat_ban_counts=repeat_ban_counts,
+        n_prior_series_games=n_prior_series_games,
+        unavailable_keys=unavailable_keys,
+        champ_display_names=champ_display_names,
+        series_format=req.series_format,
+        fearless_mode=req.fearless_mode,
+        current_game_number=req.current_game_number,
+    )
+    for cand in adaptive_ban_cands:
+        ban_recs.append(
+            BanRecommendation(
+                action="BAN",
+                champion=cand.champion,
+                ddragon=cand.ddragon,
+                target_role=cand.target_role,
+                target_player=cand.target_player,
+                comfort_score=cand.comfort_score,
+                smoothed_win_rate=cand.smoothed_win_rate,
+                games_played=cand.games_played,
+                comfort_share_removed_pct=cand.comfort_share_removed_pct,
+                pinch_score=cand.pinch_score,
+                priority_score=cand.priority_score,
+                opportunity_cost=cand.opportunity_cost,
+                counterfactual_impact=cand.counterfactual_impact,
+                reason=cand.reason,
+                evidence_summary=cand.evidence_summary,
+                pool_impact=cand.pool_impact,
+                alternatives=cand.alternatives,
+                sample_size=cand.confidence_games,
+                confidence=_confidence_from_games(cand.confidence_games),
+                basis="heuristic",
+            )
+        )
+
     for opp_pool in opponent_pools:
         if opp_pool.role in opp_filled_roles:
             continue
@@ -897,7 +973,6 @@ def simulate_fearless_draft(
         pinch_multiplier = 1.45 if opp_pool.remaining_comfort_champions <= 3 else (
             1.2 if opp_pool.remaining_comfort_champions <= 5 else 1.0
         )
-
         for entry in avail[:4]:
             share_removed = (
                 (entry.comfort_score / total_avail_comfort) * 100.0
@@ -908,50 +983,11 @@ def simulate_fearless_draft(
                 (entry.comfort_score * 0.6 + share_removed * 0.8) * pinch_multiplier, 1
             )
             alts = [a.champion for a in avail if a.champion != entry.champion][:3]
-            conf = _confidence_from_games(entry.games)
-            evidence_str = (
-                f"{entry.games}G · {entry.wins}W-{entry.games - entry.wins}L "
-                f"({entry.raw_win_rate}% raw WR, {entry.smoothed_win_rate}% Bayesian WR) · {entry.avg_kda} KDA"
-            )
-            new_comfort_left = max(
-                0,
-                opp_pool.remaining_comfort_champions - (1 if entry.comfort_score >= 55.0 else 0),
-            )
+            n_rem = opp_pool.remaining_comfort_champions
             pool_impact_str = (
                 f"Removes {share_removed:.1f}% of remaining {opp_pool.role} comfort; "
-                f"comfort picks drop {opp_pool.remaining_comfort_champions} -> {new_comfort_left}."
+                f"comfort picks drop {n_rem} -> {max(0, n_rem - (1 if entry.comfort_score >= 55.0 else 0))}."
             )
-            n_rem = opp_pool.remaining_comfort_champions
-            reason = (
-                f"Targets {opp_pool.player_name}'s {opp_pool.role} pool ({entry.games}G, {entry.raw_win_rate}% WR)"
-                + (
-                    f" — forces off-comfort (only {n_rem} comfort {'pick' if n_rem == 1 else 'picks'} left)."
-                    if n_rem <= 3
-                    else "."
-                )
-            )
-            ban_recs.append(
-                BanRecommendation(
-                    action="BAN",
-                    champion=entry.champion,
-                    ddragon=entry.ddragon,
-                    target_role=opp_pool.role,
-                    target_player=opp_pool.player_name,
-                    comfort_score=entry.comfort_score,
-                    smoothed_win_rate=entry.smoothed_win_rate,
-                    games_played=entry.games,
-                    comfort_share_removed_pct=round(share_removed, 1),
-                    pinch_score=pinch_score,
-                    reason=reason,
-                    evidence_summary=evidence_str,
-                    pool_impact=pool_impact_str,
-                    alternatives=alts,
-                    sample_size=entry.games,
-                    confidence=conf,
-                    basis="heuristic",
-                )
-            )
-
             my_matches = my_available_by_champ.get(normalize_champ_key(entry.champion), [])
             if my_matches:
                 best_my_role, my_comfort, my_games = max(my_matches, key=lambda x: x[1])
@@ -979,7 +1015,6 @@ def simulate_fearless_draft(
                         )
                     )
 
-    ban_recs.sort(key=lambda r: r.pinch_score, reverse=True)
     pick_denial_recs.sort(key=lambda r: r.pinch_score, reverse=True)
 
     alerts: List[str] = []
@@ -1034,6 +1069,10 @@ def simulate_fearless_draft(
         opp_filled_roles=opp_filled_roles,
         my_comp=blue_comp if req.my_side_current_game == "BLUE" else red_comp,
         opp_comp=red_comp if req.my_side_current_game == "BLUE" else blue_comp,
+        meta_stats=meta_stats,
+        fearless_mode=req.fearless_mode,
+        series_format=req.series_format,
+        current_game_number=req.current_game_number,
     )
 
     draft_edge, how_to_win = _compute_draft_edge_and_win_insights(

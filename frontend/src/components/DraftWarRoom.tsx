@@ -576,6 +576,16 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                           <strong>Impact:</strong> {rec.pool_impact}
                           {rec.alternatives.length > 0 && ` · Alts: ${rec.alternatives.join(", ")}`}
                         </div>
+                        {rec.counterfactual_impact && (
+                          <div style={{ marginTop: 3 }}>
+                            <strong>Counterfactual:</strong> {rec.counterfactual_impact}
+                          </div>
+                        )}
+                        {rec.opportunity_cost && (
+                          <div style={{ marginTop: 2 }}>
+                            <strong>Own-Pool Cost:</strong> {rec.opportunity_cost}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
