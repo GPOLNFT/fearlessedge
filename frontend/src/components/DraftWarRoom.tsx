@@ -775,65 +775,234 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 </div>
               )}
 
-              {simResult.counterfactual_decision && advice?.side === mySide && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    padding: "8px 10px",
-                    borderRadius: 9,
-                    borderLeft: "3px solid var(--emerald)",
-                    background: "rgba(16, 185, 129, 0.06)",
-                    fontSize: 11,
-                    color: "var(--text-secondary)",
-                    lineHeight: 1.45,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                    <strong style={{ color: "var(--emerald)", letterSpacing: "0.04em", fontSize: 10.5 }}>
-                      COUNTERFACTUAL DECISION
-                    </strong>
-                    <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>
-                      Utility {simResult.counterfactual_decision.recommended.strategic_utility.toFixed(1)} ({simResult.counterfactual_decision.recommended.confidence})
-                    </span>
-                  </div>
-                  <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-                    {simResult.counterfactual_decision.recommended.action} {simResult.counterfactual_decision.recommended.champion} ({simResult.counterfactual_decision.recommended.target_role})
-                  </div>
-                  {simResult.counterfactual_decision.recommended.utility_breakdown &&
-                    Object.keys(simResult.counterfactual_decision.recommended.utility_breakdown).length > 0 && (
-                      <div className="mono" style={{ fontSize: 10, color: "var(--c9-cyan)", marginTop: 2 }}>
-                        {Object.entries(simResult.counterfactual_decision.recommended.utility_breakdown)
-                          .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v >= 0 ? "+" : ""}${v.toFixed(1)}`)
-                          .join(" | ")}
+              {simResult.counterfactual_decision && advice?.side === mySide && (() => {
+                const cf = simResult.counterfactual_decision;
+                const cfRec = cf.recommended;
+                const breakdownEntries = Object.entries(cfRec.utility_breakdown ?? {});
+                const maxAbsBreakdown = Math.max(1, ...breakdownEntries.map(([, v]) => Math.abs(v)));
+                return (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      border: "1px solid rgba(16, 185, 129, 0.28)",
+                      borderLeft: "3px solid var(--emerald)",
+                      background: "linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 42, 0.45))",
+                      fontSize: 11.5,
+                      color: "var(--text-secondary)",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {/* Header */}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                      <strong style={{ color: "var(--emerald)", letterSpacing: "0.05em", fontSize: 11 }}>
+                        COUNTERFACTUAL DECISION
+                      </strong>
+                      <span
+                        className="mono"
+                        style={{
+                          fontSize: 10.5,
+                          color: "var(--text-primary)",
+                          background: "rgba(16, 185, 129, 0.14)",
+                          border: "1px solid rgba(16, 185, 129, 0.3)",
+                          borderRadius: 999,
+                          padding: "2px 8px",
+                        }}
+                      >
+                        Utility {cfRec.strategic_utility.toFixed(1)} ({cfRec.confidence})
+                      </span>
+                    </div>
+
+                    {/* Top Row: Recommended Decision + Side-by-Side Alternatives */}
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: 8,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: 9,
+                          padding: "8px 9px",
+                          borderRadius: 8,
+                          background: "rgba(15, 23, 42, 0.65)",
+                          border: "1px solid rgba(56, 189, 248, 0.22)",
+                        }}
+                      >
+                        <ChampAvatar name={cfRec.champion} size={44} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 12.5 }}>
+                            {cfRec.action} {cfRec.champion} ({cfRec.target_role})
+                          </div>
+                          <div style={{ color: "var(--text-muted)", fontSize: 10.5, marginTop: 2 }}>
+                            {cfRec.why_chosen_or_rejected} ({cfRec.uncertainty_note})
+                          </div>
+                        </div>
+                      </div>
+
+                      {cf.alternatives.length > 0 && (
+                        <div
+                          style={{
+                            padding: "7px 9px",
+                            borderRadius: 8,
+                            background: "rgba(15, 23, 42, 0.45)",
+                            border: "1px solid var(--border)",
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 5 }}>
+                            ALTERNATIVES COMPARED:
+                          </div>
+                          <div
+                            style={{
+                              display: "grid",
+                              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                              gap: 6,
+                            }}
+                          >
+                            {cf.alternatives.slice(0, 2).map((alt) => (
+                              <div
+                                key={`${alt.action}-${alt.champion}`}
+                                style={{
+                                  padding: "5px 6px",
+                                  borderRadius: 6,
+                                  background: "rgba(255, 255, 255, 0.03)",
+                                  border: "1px solid rgba(255, 255, 255, 0.07)",
+                                  fontSize: 10.5,
+                                }}
+                              >
+                                <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 2 }}>
+                                  <ChampAvatar name={alt.champion} size={22} />
+                                  <div style={{ minWidth: 0 }}>
+                                    <strong style={{ color: "var(--text-primary)", fontSize: 10.5 }}>
+                                      {alt.action} {alt.champion}
+                                    </strong>{" "}
+                                    <span className="mono" style={{ fontSize: 10, color: "var(--c9-cyan)" }}>
+                                      ({alt.strategic_utility.toFixed(1)})
+                                    </span>
+                                  </div>
+                                </div>
+                                <div style={{ color: "var(--text-muted)", fontSize: 10, lineHeight: 1.3 }}>
+                                  {alt.why_chosen_or_rejected}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Utility Breakdown Horizontal Contribution Bars (Consistent Shared Scale) */}
+                    {breakdownEntries.length > 0 && (
+                      <div
+                        style={{
+                          padding: "7px 9px",
+                          borderRadius: 8,
+                          background: "rgba(15, 23, 42, 0.5)",
+                          border: "1px solid var(--border)",
+                          marginBottom: 8,
+                        }}
+                      >
+                        <div style={{ display: "grid", gap: 4 }}>
+                          {breakdownEntries.map(([k, v]) => {
+                            const widthPct = v === 0 ? 0 : Math.max(4, Math.min(100, (Math.abs(v) / maxAbsBreakdown) * 100));
+                            const isNeg = v < 0;
+                            return (
+                              <div
+                                key={k}
+                                className="mono"
+                                style={{
+                                  display: "grid",
+                                  gridTemplateColumns: "118px 1fr 48px",
+                                  alignItems: "center",
+                                  gap: 8,
+                                  fontSize: 10,
+                                }}
+                              >
+                                <span style={{ color: "var(--text-secondary)", textTransform: "capitalize", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                  {k.replace(/_/g, " ")}:
+                                </span>
+                                <div
+                                  style={{
+                                    height: 6,
+                                    borderRadius: 999,
+                                    background: "rgba(255, 255, 255, 0.08)",
+                                    overflow: "hidden",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: `${widthPct}%`,
+                                      height: "100%",
+                                      borderRadius: 999,
+                                      background: isNeg ? "#f43f5e" : "linear-gradient(90deg, var(--emerald), var(--c9-cyan))",
+                                      transition: "width 180ms ease",
+                                    }}
+                                  />
+                                </div>
+                                <span style={{ textAlign: "right", color: isNeg ? "#fda4af" : "var(--c9-cyan)", fontWeight: 600 }}>
+                                  {v >= 0 ? "+" : ""}{v.toFixed(1)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
-                  <div style={{ marginTop: 2 }}>
-                    <strong>Opp:</strong> {simResult.counterfactual_decision.recommended.opponent_impact}
-                  </div>
-                  <div>
-                    <strong>Own Cost:</strong> {simResult.counterfactual_decision.recommended.own_team_cost}
-                  </div>
-                  <div>
-                    <strong>Series:</strong> {simResult.counterfactual_decision.recommended.future_series_impact}
-                  </div>
-                  <div style={{ color: "var(--text-muted)", marginTop: 2 }}>
-                    {simResult.counterfactual_decision.recommended.why_chosen_or_rejected} ({simResult.counterfactual_decision.recommended.uncertainty_note})
-                  </div>
-                  {simResult.counterfactual_decision.alternatives.length > 0 && (
-                    <div style={{ marginTop: 5, paddingTop: 5, borderTop: "1px solid var(--border)" }}>
-                      <strong style={{ fontSize: 10, color: "var(--text-muted)" }}>ALTERNATIVES COMPARED:</strong>
-                      {simResult.counterfactual_decision.alternatives.slice(0, 2).map((alt) => (
-                        <div key={`${alt.action}-${alt.champion}`} style={{ marginTop: 2, fontSize: 10.5 }}>
-                          <strong>
-                            {alt.action} {alt.champion}
-                          </strong>{" "}
-                          <span className="mono">({alt.strategic_utility.toFixed(1)})</span>: {alt.why_chosen_or_rejected}
-                        </div>
-                      ))}
+
+                    {/* Opp Impact vs Own Team Cost Split */}
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                        gap: 6,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <div
+                        style={{
+                          padding: "6px 8px",
+                          borderRadius: 7,
+                          background: "rgba(245, 158, 11, 0.07)",
+                          borderLeft: "2px solid #f59e0b",
+                          fontSize: 10.5,
+                        }}
+                      >
+                        <strong style={{ color: "#fbbf24" }}>Opp:</strong> {cfRec.opponent_impact}
+                      </div>
+                      <div
+                        style={{
+                          padding: "6px 8px",
+                          borderRadius: 7,
+                          background: "rgba(56, 189, 248, 0.07)",
+                          borderLeft: "2px solid var(--c9-cyan)",
+                          fontSize: 10.5,
+                        }}
+                      >
+                        <strong style={{ color: "var(--c9-cyan)" }}>Own Cost:</strong> {cfRec.own_team_cost}
+                      </div>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {/* Future Series Impact Strip */}
+                    <div
+                      style={{
+                        padding: "5px 8px",
+                        borderRadius: 6,
+                        background: "rgba(255, 255, 255, 0.03)",
+                        border: "1px solid var(--border)",
+                        fontSize: 10.5,
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      <strong style={{ color: "var(--text-primary)" }}>Series:</strong> {cfRec.future_series_impact}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div
