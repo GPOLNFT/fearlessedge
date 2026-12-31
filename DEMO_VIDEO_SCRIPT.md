@@ -61,8 +61,8 @@
 - **Screen Actions:**
   1. Cut to **PyCharm Pro** (`26/26 pytest` + `backend/fearlessedge.http` + **JetBrains AI / Junie** session) and **WebStorm** (`18/18 vitest`), showing engineering reliability alongside a brief Sprint 1.1 backtest summary (`88` evaluated / `118` target GRID series, `338` perspectives).
   2. Cut back to the FearlessEdge live header: `https://fearlessedge.vercel.app` and `github.com/GPOLNFT/fearlessedge`.
-- **Voiceover (~46 words):**
-  > "AI accelerated telemetry reverse-engineering inside PyCharm Pro and WebStorm. Twenty-six backend tests and eighteen frontend tests verify the engineering, while a zero-leakage Sprint 1.1 backtest across eighty-eight evaluated Cloud9-cohort series out of one hundred eighteen archives raised Top-3 ban recall to 93.2 percent. FearlessEdge. Predict the collapse. Control the draft."
+- **Voiceover (~49 words):**
+  > "AI accelerated telemetry reverse-engineering inside PyCharm Pro and WebStorm. Twenty-six backend tests and eighteen frontend tests verify the engineering. A leakage-audited Sprint 1.1 evaluation across eighty-eight evaluated Cloud9-cohort series, drawn from one hundred eighteen parsed archives, achieved 93.2 percent Top-3 ban recall. FearlessEdge. Predict the collapse. Control the draft."
 
 ---
 
