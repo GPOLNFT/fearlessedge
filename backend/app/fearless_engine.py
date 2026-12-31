@@ -779,6 +779,21 @@ def _compute_draft_edge_and_win_insights(
     return edge, insights[:3]
 
 
+def _series_matches_active_prior(series: ParsedSeries, req: FearlessSimulationRequest) -> bool:
+    """Detect whether a stored series is the active series being replayed via prior_games."""
+    if not req.prior_games:
+        return False
+    if {series.blue_team_id, series.red_team_id} != {req.my_team_id, req.opponent_team_id}:
+        return False
+    g1_req = next((g for g in req.prior_games if g.game_number == 1), None)
+    g1_ser = next((g for g in series.games if g.game_number == 1), None)
+    if g1_req is None or g1_ser is None:
+        return False
+    req_picks = {normalize_champ_key(p.champion) for p in g1_req.blue_picks + g1_req.red_picks if p.champion}
+    ser_picks = {normalize_champ_key(p.champion) for p in g1_ser.blue_picks + g1_ser.red_picks if p.champion}
+    return bool(req_picks) and req_picks == ser_picks
+
+
 def simulate_fearless_draft(
     store: FearlessDataStore,
     req: FearlessSimulationRequest,
@@ -903,7 +918,11 @@ def simulate_fearless_draft(
 
     pick_denial_recs: List[BanRecommendation] = []
 
-    meta_stats = compute_causal_meta_stats(list(store.series_by_id.values()))
+    causal_series = [
+        s for s in store.series_by_id.values()
+        if not _series_matches_active_prior(s, req)
+    ]
+    meta_stats = compute_causal_meta_stats(causal_series)
     repeat_ban_counts, n_prior_series_games = compute_series_repeat_bans(
         req.prior_games, req.current_game_number
     )
@@ -1131,6 +1150,40 @@ def simulate_fearless_draft(
         my_picks=my_picks_cur,
         opp_picks=opp_picks_cur,
     )
+
+    if counterfactual is not None:
+        cf_order = [counterfactual.recommended, *counterfactual.alternatives]
+        cf_util_by_key = {
+            normalize_champ_key(item.champion): item.strategic_utility
+            for item in cf_order
+        }
+        if step_advice.action == "BAN" and step_advice.side == req.my_side_current_game:
+            for idx_b, rec in enumerate(ban_recs):
+                ck = normalize_champ_key(rec.champion)
+                if ck in cf_util_by_key:
+                    ban_recs[idx_b] = rec.model_copy(update={"priority_score": cf_util_by_key[ck]})
+            ban_recs.sort(
+                key=lambda r: (
+                    -(r.priority_score if r.priority_score is not None else r.pinch_score),
+                    -r.pinch_score,
+                    normalize_champ_key(r.champion),
+                )
+            )
+            step_advice = step_advice.model_copy(update={"recommendations": ban_recs[:4]})
+        elif step_advice.action == "PICK" and step_advice.side == req.my_side_current_game:
+            synced_picks = list(step_advice.recommendations)
+            for idx_p, rec in enumerate(synced_picks):
+                ck = normalize_champ_key(rec.champion)
+                if ck in cf_util_by_key:
+                    synced_picks[idx_p] = rec.model_copy(update={"priority_score": cf_util_by_key[ck]})
+            synced_picks.sort(
+                key=lambda r: (
+                    -(r.priority_score if r.priority_score is not None else r.pinch_score),
+                    -r.pinch_score,
+                    normalize_champ_key(r.champion),
+                )
+            )
+            step_advice = step_advice.model_copy(update={"recommendations": synced_picks[:4]})
 
     return FearlessSimulationResponse(
         provenance=provenance,

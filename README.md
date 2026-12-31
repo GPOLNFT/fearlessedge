@@ -12,6 +12,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Bonus Track Case Study:** [AI_WORKFLOW_CASE_STUDY.md](AI_WORKFLOW_CASE_STUDY.md)
 - **Devpost Submission Kit:** [DEVPOST_SUBMISSION_GUIDE.md](DEVPOST_SUBMISSION_GUIDE.md)
 - **Demo Video Script (< 2m30s):** [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md)
+- **Empirical & Counterfactual Docs:** [Empirical Evaluation](docs/EMPIRICAL_EVALUATION.md), [Sprint 1.1 Validation](docs/SPRINT1_1_VALIDATION.md), [Sprint 2 Architecture](docs/SPRINT2_ARCHITECTURE.md), [Counterfactual Methodology](docs/COUNTERFACTUAL_METHODOLOGY.md), [Sprint 2 Evaluation](docs/SPRINT2_EVALUATION.md)
 - **40s UI Preview Clip:** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(full narrated YouTube link will be added right here once recorded)*
 
 ---
@@ -49,8 +50,8 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Pool Matrix:** ![Pool Matrix](docs/screenshots/02-pool-matrix.png)
 - **G1-G5 Dossier:** ![G1-G5 Dossier](docs/screenshots/03-g1-g5-dossier.png)
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
-- **PyCharm Pro (`22/22 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
-- **WebStorm (`16/16 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
+- **PyCharm Pro (`26/26 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
+- **WebStorm (`18/18 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
 - **JetBrains AI + Junie (PyCharm 2026.3.1 Agent Sessions; `GPT-6.1 Terra`):** ![JetBrains Air and Junie](docs/screenshots/07-jetbrains-air-junie.png)
 
 ---
@@ -82,8 +83,8 @@ flowchart LR
 ## JetBrains Tooling Usage (PyCharm Pro, WebStorm & HTTP Client)
 
 FearlessEdge was developed and verified with JetBrains IDEs and `.idea/runConfigurations/`:
-- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`22`** `pytest` cases.
-- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `16` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
+- **PyCharm Pro:** FastAPI backend development, `.venv` Python 3.14 interpreter debugging via [FearlessEdge_Backend.xml](.idea/runConfigurations/FearlessEdge_Backend.xml), and IDE test execution of all **`26`** `pytest` cases.
+- **WebStorm:** React + TypeScript component development (`DraftWarRoom`, `PoolMatrixView`, `GridHubView`, `ScoutingDossierView`), Vite dev workflow via [FearlessEdge_Frontend.xml](.idea/runConfigurations/FearlessEdge_Frontend.xml), and 1-click `18` `vitest` UI tests via [FearlessEdge_Vitest.xml](.idea/runConfigurations/FearlessEdge_Vitest.xml).
 - **Native JetBrains HTTP Client ([backend/fearlessedge.http](backend/fearlessedge.http)):** Verifies `/api/health`, invalid-turn `validate-action` rejections, Game 3-5 simulations, 745-series catalog queries, and `load-starter-files` streams inside the IDE editor.
 - **JetBrains Air CLI (`air 3.2.0`) + Junie (PyCharm Agent Sessions):** Verified live on the workspace (`GPT-6.1 Terra` via JetBrains AI after JetBrains Support fixed our license `HTTP 477` block; support case `#9468978`, YouTrack `IJAI-9224`, captured in [07-jetbrains-air-junie.png](docs/screenshots/07-jetbrains-air-junie.png)). Core engineering, multi-model audits, and CI remain deterministic and reproducible across Antigravity agents, PyCharm Pro, WebStorm, and GitHub Actions.
 
@@ -111,8 +112,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`. API docs are also live at `/docs` and `/openapi.json`.  
 Run all checks:
-- Backend: `cd backend && pytest -v` (`22 passed`)
-- Frontend: `cd frontend && npm test && npm run build` (`16 passed`, clean `tsc -b && vite build`)
+- Backend: `cd backend && pytest -v` (`26 passed`)
+- Frontend: `cd frontend && npm test && npm run build` (`18 passed`, clean `tsc -b && vite build`)
 
 ---
 
@@ -123,7 +124,7 @@ Run all checks:
 - **Parser & upload error hygiene:** Malformed field types (non-numeric `gameNumber`, `durationSec`, `sequenceNumber`, non-iterable `assists`, etc.) and unexpected GRID API archive failures return clean `400` / `502` responses without leaking exception internals.
 - **Frontend mode & clock correctness:** DEMO/LIVE mode loads use a monotonic request token so slow stale responses cannot overwrite the active mode; the 30-second Draft clock now freezes remaining time on pause and resumes from the remaining seconds.
 - **Accessibility:** Team selects are explicitly labeled, status/error banners expose `role="status"` / `role="alert"`, and the mobile sidebar trigger has an accessible name.
-- **Regression coverage:** Backend `22` pytest cases and frontend `16` Vitest cases cover SPA traversal, forged-size ZIP archives, malformed uploads, stale DEMO response after switching to LIVE, and timer pause/resume behavior.
+- **Regression coverage:** Backend `26` pytest cases and frontend `18` Vitest cases cover SPA traversal, forged-size ZIP archives, malformed uploads, stale DEMO response after switching to LIVE, timer pause/resume behavior, opponent-turn counterfactual suppression, recommendation-rank sync, and runtime causality.
 
 ---
 
@@ -132,7 +133,7 @@ Run all checks:
 | Honest Limitation | Planned Next Step |
 |---|---|
 | Covers `164` curated pro-meta champions in `backend/app/champion_meta.py` (unlisted champions use neutral fallback tags) | Sync metadata JSON periodically from Riot Data Dragon patch manifests |
-| Pinch-ranked Top-3 ban targets beat random (`60.9%` vs `19.2%` target-cohort ban recall) but lose to causal meta-ban (`84.6%`) and repeat-series-ban (`92.9%`) heuristics; `48.8%` of ranked slots go untouched; pick advice, Draft Edge, macro indices, and counterfactual win value are not validated by this backtest | Blend pinch with a causal draft-priority term and own-pool penalty, then build a pick/win evaluation and re-run the same causal protocol |
+| Baseline pinch ranking lost to causal meta-ban (`84.6%`) and repeat-series-ban (`92.9%`) heuristics; Sprint 1/1.1 adaptive priority + Sprint 2 counterfactual utility breakdown now resolve this (`93.2%` target Top-3 ban recall, `64.8%` Top-1 Any), while `counterfactual_decision` heuristic scores remain non-win-probability estimates | Add opponent-turn counterfactual modeling and calibrated game-outcome evaluation |
 | Comfort scores, Pinch scores, and Draft Edge percentages are transparent **heuristics**, not calibrated win probabilities | Calibrate empirical weights against larger tournament datasets |
 | Browser upload accepts up to `10 MB` compressed per `.jsonl.zst` file (starter streaming enforces `25 MB` compressed / `80 MB` uncompressed caps) | Add chunked client-side streaming for extended marathon series |
 | Stateless LIVE sessions retain up to `8` cached series in browser `sessionStorage`; clearing storage or exceeding quota drops older `Raw JSONL` preview lines | Add optional IndexedDB persistence for multi-tournament scouting packs |

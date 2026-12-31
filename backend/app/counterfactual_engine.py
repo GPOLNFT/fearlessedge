@@ -180,7 +180,10 @@ def build_counterfactual_decision(
 
     action = step_advice.action
     is_my_turn = step_advice.side == my_side
-    candidates = list(ban_recs[:4]) if (action == "BAN" and is_my_turn) else list(step_advice.recommendations[:4])
+    if not is_my_turn:
+        return None
+
+    candidates = list(ban_recs[:4]) if action == "BAN" else list(step_advice.recommendations[:4])
     if not candidates:
         return None
 

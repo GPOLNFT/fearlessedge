@@ -6,8 +6,8 @@ Historical match records only show the outcomes of drafts that actually occurred
 - Observed metrics (games played, win/loss counts, role comfort depth) remain strictly separated from simulated counterfactual impacts.
 
 ## 2. Scale & Weight Justification (Bounded Strategic Modifiers)
-In Sprint 1 (`priority_score`), candidate scores typically span `50–250` points (dominated by causal meta frequency `0–160`, opponent pinch `0–110`, series repeats `0–35`, and own-pool cost `0 to -55`).
-The Sprint 2 counterfactual modifiers are intentionally bounded to **3–6% of the base score range** (`±4.0` to `±8.0` points) so they act strictly as **interpretable strategic tie-breakers** and never override strong historical meta/pinch evidence:
+In Sprint 1 (`priority_score`), candidate scores typically span `50-250` points (dominated by causal meta frequency `0-160`, opponent pinch `0-110`, series repeats `0-35`, and own-pool cost `0 to -55`).
+The Sprint 2 counterfactual modifiers act as **interpretable strategic tie-breakers** that resolve close rank ties cleanly while synchronizing the primary `ban_recommendations` / `draft_step_advice` order with `counterfactual_decision` on the user's turn (and hiding `counterfactual_decision` on the opponent's turn so opponent ban predictions remain consistent). BAN modifiers stay within `±5.0` to `+6.0` points, while PICK `series_lock_modifier` scales with remaining future games up to `+16.0` in Bo5 Game 1 under Hard Fearless:
 
 ### BAN Turn Utility (`utility_breakdown`)
 `strategic_utility = base_priority + flex_modifier + survival_modifier`

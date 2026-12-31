@@ -775,7 +775,7 @@ export const DraftWarRoom: React.FC<DraftWarRoomProps> = ({
                 </div>
               )}
 
-              {simResult.counterfactual_decision && (
+              {simResult.counterfactual_decision && advice?.side === mySide && (
                 <div
                   style={{
                     marginTop: 8,

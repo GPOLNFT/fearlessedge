@@ -37,9 +37,9 @@
 ---
 
 ### 01:55 - 02:24 | JetBrains, Tests & Honest Backtest Evidence
-- **Visual:** Cut cleanly to **PyCharm Pro** (`22/22` `pytest` green + `backend/fearlessedge.http` + **JetBrains Air / Junie** live session), then **WebStorm** showing passing `vitest` tests (`16/16`) and TypeScript build, then a brief terminal overlay of the causal backtest summary (`eval_pro_series.py --summary`; full tables in `docs/EMPIRICAL_EVALUATION.md`).
+- **Visual:** Cut cleanly to **PyCharm Pro** (`26/26` `pytest` green + `backend/fearlessedge.http` + **JetBrains Air / Junie** live session), then **WebStorm** showing passing `vitest` tests (`18/18`) and TypeScript build, then a brief terminal overlay of the causal backtest summary (`eval_pro_series.py --summary`; full tables in `docs/EMPIRICAL_EVALUATION.md`).
 - **Voiceover:**
-  > "Under the hood, AI accelerated telemetry reverse-engineering and adversarial audits, while PyCharm Pro, WebStorm, and the JetBrains HTTP client verified 22 backend tests, 16 frontend tests, and a zero-leakage backtest on 118 real GRID series: critical collapse labels were 84.7 percent off-comfort versus 28.1 percent healthy, while simple ban heuristics beat our Top-3 recall, which we report openly."
+  > "Under the hood, AI accelerated telemetry reverse-engineering and adversarial audits, while PyCharm Pro, WebStorm, and the JetBrains HTTP client verified 26 backend tests, 18 frontend tests, and a zero-leakage backtest on 118 real GRID series: critical collapse labels were 84.7 percent off-comfort versus 28.1 percent healthy, while Sprint 1 and Sprint 2 counterfactual intelligence raised target Top-3 ban recall to 93.2 percent."
 
 ---
 

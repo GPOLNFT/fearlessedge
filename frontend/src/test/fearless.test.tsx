@@ -1243,6 +1243,10 @@ describe("App Data Modes & Empty Live State", () => {
   it("renders Counterfactual Decision panel and alternatives in DraftWarRoom", () => {
     const cfSim: FearlessSimulationResponse = {
       ...MOCK_SIM,
+      draft_step_advice: {
+        ...MOCK_SIM.draft_step_advice!,
+        side: "BLUE",
+      },
       counterfactual_decision: {
         step_index: 0,
         turn_label: "Ban Phase 1 · Blue Ban 1",
@@ -1251,6 +1255,11 @@ describe("App Data Modes & Empty Live State", () => {
           champion: "Nautilus",
           target_role: "SUP",
           strategic_utility: 216.9,
+          utility_breakdown: {
+            base_priority: 211.9,
+            flex_modifier: 0.0,
+            survival_modifier: 5.0,
+          },
           opponent_impact: "Opponent open comfort 5->4 (SUP share -29.4%).",
           own_team_cost: "Zero comfort loss to your open roles (own comfort stays 26).",
           flex_impact: "Single-role profile.",
@@ -1301,5 +1310,60 @@ describe("App Data Modes & Empty Live State", () => {
     expect(screen.getByText(/COUNTERFACTUAL DECISION/i)).toBeInTheDocument();
     expect(screen.getByText(/ALTERNATIVES COMPARED/i)).toBeInTheDocument();
     expect(screen.getByText(/Zero comfort loss to your open roles/i)).toBeInTheDocument();
+    expect(screen.getByText(/base priority:/i)).toBeInTheDocument();
+  });
+
+  it("hides Counterfactual Decision panel on opponent turn", () => {
+    const oppTurnSim: FearlessSimulationResponse = {
+      ...MOCK_SIM,
+      draft_step_advice: {
+        step_index: 1,
+        phase: "Ban Phase 1",
+        action: "BAN",
+        side: "RED",
+        label: "Red Ban 1 (Predict Opponent Ban)",
+        recommendations: [],
+      },
+      counterfactual_decision: {
+        step_index: 1,
+        turn_label: "Red Ban 1",
+        recommended: {
+          action: "BAN",
+          champion: "Jax",
+          target_role: "TOP",
+          strategic_utility: 84.0,
+          opponent_impact: "Opp",
+          own_team_cost: "Own",
+          flex_impact: "Flex",
+          future_series_impact: "Future",
+          evidence_summary: "1G",
+          uncertainty_note: "Low",
+          confidence: "LOW",
+          why_chosen_or_rejected: "Why",
+        },
+        alternatives: [],
+        decision_summary: "Summary",
+        my_comp_uncertainty: true,
+        basis: "heuristic",
+      },
+    };
+    render(
+      <DraftWarRoom
+        simResult={oppTurnSim}
+        mySide="BLUE"
+        fearlessMode="hard"
+        currentGameNumber={3}
+        currentBans={[]}
+        currentBluePicks={[]}
+        currentRedPicks={[]}
+        activeStep={1}
+        stageNotice={null}
+        onExecuteStageAction={vi.fn()}
+        onTimeoutAction={vi.fn()}
+        onUndoStage={vi.fn()}
+        onClearStage={vi.fn()}
+      />
+    );
+    expect(screen.queryByText(/COUNTERFACTUAL DECISION/i)).not.toBeInTheDocument();
   });
 });

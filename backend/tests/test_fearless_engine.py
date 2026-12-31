@@ -1317,3 +1317,78 @@ def test_sprint2_counterfactual_decision_and_flex_tiers():
     assert res["invariants"]["breakdown_sum_matches_utility"] is True
     assert res["invariants"]["hard_exceeds_soft_lock"] is True
     assert sum(ban_rec["utility_breakdown"].values()) > 0
+
+
+def test_p1_counterfactual_opponent_turn_sync_and_runtime_causality():
+    bootstrap_store()
+    active_series = DEMO_STORE.series_by_id["grid-c9-tl-bo5-01"]
+    prior_g1_g3 = [g for g in active_series.games if g.game_number < 4]
+
+    # 1. Opponent turn (step 1 = Red Ban 1 when my_side=BLUE): counterfactual_decision must be None
+    opp_turn = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=4,
+            my_side_current_game="BLUE",
+            prior_games=prior_g1_g3,
+            active_draft_step=1,
+        ),
+    )
+    assert opp_turn.counterfactual_decision is None
+
+    # 2. My turn BAN (step 0) & PICK (step 6): main #1 recommendation == counterfactual #1
+    my_ban = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=4,
+            my_side_current_game="BLUE",
+            prior_games=prior_g1_g3,
+            active_draft_step=0,
+        ),
+    )
+    assert my_ban.counterfactual_decision is not None
+    assert my_ban.ban_recommendations[0].champion == my_ban.counterfactual_decision.recommended.champion
+    assert my_ban.draft_step_advice.recommendations[0].champion == my_ban.counterfactual_decision.recommended.champion
+
+    my_pick = simulate_fearless_draft(
+        DEMO_STORE,
+        FearlessSimulationRequest(
+            data_mode="demo",
+            my_team_id="C9",
+            opponent_team_id="TL",
+            series_format="Bo5",
+            fearless_mode="hard",
+            current_game_number=4,
+            my_side_current_game="BLUE",
+            prior_games=prior_g1_g3,
+            current_bans=["Braum", "Vi", "Kai'Sa", "Skarner", "Ziggs", "Neeko"],
+            active_draft_step=6,
+        ),
+    )
+    assert my_pick.counterfactual_decision is not None
+    assert my_pick.draft_step_advice.recommendations[0].champion == my_pick.counterfactual_decision.recommended.champion
+
+    # 3. Runtime meta_stats excludes active series G4 future bans/picks
+    from app.fearless_engine import _series_matches_active_prior
+    req_g4 = FearlessSimulationRequest(
+        data_mode="demo",
+        my_team_id="C9",
+        opponent_team_id="TL",
+        series_format="Bo5",
+        fearless_mode="hard",
+        current_game_number=4,
+        my_side_current_game="BLUE",
+        prior_games=prior_g1_g3,
+        active_draft_step=0,
+    )
+    assert _series_matches_active_prior(active_series, req_g4) is True
