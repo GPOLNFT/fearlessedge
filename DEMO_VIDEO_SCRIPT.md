@@ -29,10 +29,10 @@
 
 ---
 
-### 01:25 - 01:55 | Live Stage Coach Decision (`Draft Stage`)
-- **Visual:** Back on **`Draft Stage`** (`Game 4`, `Team Liquid Alienware vs Cloud9 Kia`): inspect **`10-Second Coach Brief`** (`BOT (Tactical) 0 comfort left`, `BAN Caitlyn`, `30 Series-Locked`), click **`Start 30s Clock`**, execute suggested Bans + Picks (`Sejuani`) so **`FLEX THREAT RADAR`**, `HOW TO WIN PLAN`, Heuristic Draft Edge, and **`Copy Plan`** update live.
+### 01:25 - 01:55 | Live Stage Coach Decision (`Draft Stage` & `COUNTERFACTUAL DECISION`)
+- **Visual:** Back on **`Draft Stage`** (`Game 4`, `Team Liquid Alienware vs Cloud9 Kia`): inspect **`10-Second Coach Brief`** (`BOT (Tactical) 0 comfort left`, `30 Series-Locked`), click **`Start 30s Clock`**, spotlight the **`COUNTERFACTUAL DECISION`** panel showing the #1 Ban/Pick vs. ranked alternatives and its additive **`utility_breakdown`** (`base_priority`, `flex_modifier`, `survival_modifier` / `series_lock_modifier`), toggle `Hard` vs `Soft` Fearless to show downstream impact changing, then execute a Ban (`COUNTERFACTUAL DECISION` cleanly hides on the opponent's prediction turn) and Pick (`Sejuani`) so **`FLEX THREAT RADAR`**, `HOW TO WIN PLAN`, and **`Copy Plan`** update live.
 - **Voiceover:**
-  > "Now watch the live thirty-second stage clock. At the top, the 10-Second Coach Brief pins Tactical's bot pool at critical depth. Every recommendation explains why it helps, how much comfort share it strips, and flags flex threats like Sejuani before locking them in. All draft math executes deterministically in Python and TypeScript with zero runtime AI cost."
+  > "Now watch the live thirty-second stage clock. At the top, the 10-Second Coach Brief pins Tactical's bot pool at critical depth. Below it, the Counterfactual Decision panel compares legal alternatives side by side and breaks down every utility term, from opponent pool squeeze and verified flex risk to Hard versus Soft series survival. On the opponent's turn, it steps aside cleanly for enemy ban predictions. All draft math runs deterministically in Python and TypeScript with zero runtime AI cost."
 
 ---
 
