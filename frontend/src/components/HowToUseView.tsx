@@ -115,7 +115,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({ onNavigate }) => {
         <div className="panel-header">
           <h3 className="panel-title">
             <PlayCircle size={16} color="var(--c9-cyan)" />
-            2:29 Narrated Walkthrough (Cloud9 Live → Counterfactual Decision → G1–G5 Dossier)
+            2:23 Narrated Walkthrough (Cloud9 Live → Counterfactual Decision → G1–G5 Dossier)
           </h3>
           <a
             className="btn btn-sm"

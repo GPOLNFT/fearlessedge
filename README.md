@@ -13,7 +13,7 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Devpost Submission Kit:** [DEVPOST_SUBMISSION_GUIDE.md](DEVPOST_SUBMISSION_GUIDE.md)
 - **Demo Video Script (< 2m30s):** [DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md)
 - **Empirical & Counterfactual Docs:** [Empirical Evaluation](docs/EMPIRICAL_EVALUATION.md), [Sprint 1.1 Validation](docs/SPRINT1_1_VALIDATION.md), [Sprint 2 Architecture](docs/SPRINT2_ARCHITECTURE.md), [Counterfactual Methodology](docs/COUNTERFACTUAL_METHODOLOGY.md), [Sprint 2 Evaluation](docs/SPRINT2_EVALUATION.md)
-- **2m29s Narrated Demo Video:** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(VoiceBox `voice2 / am_michael` narrated 1080p walkthrough; YouTube link will also be mirrored here if uploaded)*
+- **2m23s Narrated Demo Video:** [frontend/public/demo/fearlessedge-demo.mp4](frontend/public/demo/fearlessedge-demo.mp4) *(VoiceBox `voice2 / am_michael` narrated 1080p walkthrough; YouTube link will also be mirrored here if uploaded)*
 
 ---
 
