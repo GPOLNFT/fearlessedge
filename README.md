@@ -50,8 +50,8 @@ FearlessEdge is a deterministic Fearless Draft and Macro Scouting system built f
 - **Pool Matrix:** ![Pool Matrix](docs/screenshots/02-pool-matrix.png)
 - **G1-G5 Dossier:** ![G1-G5 Dossier](docs/screenshots/03-g1-g5-dossier.png)
 - **Macro 0-15m & GRID Hub:** ![Macro 0-15m](docs/screenshots/04-macro-map.png)
-- **PyCharm Pro (`26/26 pytest` + `fearlessedge.http`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
-- **WebStorm (`18/18 vitest` + `ScoutingDossierView.tsx`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
+- **PyCharm Pro (captured `22/22 pytest` + `fearlessedge.http`; current suite `26/26`):** ![PyCharm pytest and HTTP Client](docs/screenshots/05-pycharm-pytest-http.jpg)
+- **WebStorm (captured `16/16 vitest` + `ScoutingDossierView.tsx`; current suite `18/18`):** ![WebStorm Vitest](docs/screenshots/06-webstorm-vitest.jpg)
 - **JetBrains AI + Junie (PyCharm 2026.3.1 Agent Sessions; `GPT-6.1 Terra`):** ![JetBrains Air and Junie](docs/screenshots/07-jetbrains-air-junie.png)
 
 ---
